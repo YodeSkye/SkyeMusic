@@ -1,7 +1,4 @@
-﻿
-Imports System.ComponentModel.DataAnnotations
-
-Public Class PlayerMini
+﻿Public Class PlayerMini
 
     'Declarations
     Private mMove As Boolean = False
