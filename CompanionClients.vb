@@ -22,6 +22,9 @@ Public Class CompanionClients
         RefreshTotals()
         RefreshLists()
     End Sub
+    Private Sub Frm_Closed(sender As Object, e As FormClosedEventArgs) Handles MyBase.FormClosed
+        App.FrmCompanionClients = Nothing
+    End Sub
     Private Sub Frm_Move(sender As Object, e As EventArgs) Handles MyBase.Move
         If Visible AndAlso WindowState = FormWindowState.Normal Then
             CheckMove(Location)
