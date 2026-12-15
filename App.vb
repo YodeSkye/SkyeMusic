@@ -3184,43 +3184,6 @@ Namespace My
                 NIApp.Visible = False
             End If
         End Sub
-        Friend Sub SetMiniPlayer()
-            If FrmMiniPlayer Is Nothing OrElse FrmMiniPlayer.IsDisposed Then
-
-                ' ENTER MINI MODE
-                PlayerIsMiniMode = True
-                Settings.VisualizerMiniMode = True
-
-                ' Hide main player completely
-                'FrmPlayer.Visible = False
-                FrmPlayer.MinimizeToTray()
-
-                ' Create and show mini player
-                FrmMiniPlayer = New PlayerMini
-                FrmMiniPlayer.Show()
-                FrmMiniPlayer.Activate()
-
-                FrmPlayer.LyricsOff()
-                FrmPlayer.ShowMedia()
-
-            Else
-
-                ' EXIT MINI MODE
-                PlayerIsMiniMode = False
-                Settings.VisualizerMiniMode = False
-
-                ' Close mini player
-                FrmMiniPlayer.Close()
-                FrmMiniPlayer = Nothing
-
-                ' Restore main player
-                'FrmPlayer.Visible = True
-                FrmPlayer.RestoreFromTray()
-
-                FrmPlayer.ShowMedia()
-
-            End If
-        End Sub
         ''' <summary>
         ''' Enables native background window dragging for the target form.
         ''' Call this in Form_Load.
@@ -3472,18 +3435,41 @@ Namespace My
         End Function
 
         ' Forms
-        Friend Sub ShowDevTools()
-            If FrmDevTools Is Nothing OrElse FrmDevTools.IsDisposed Then
-                FrmDevTools = New DevTools
-                FrmDevTools.Show()
+        Friend Sub SetMiniPlayer()
+            If FrmMiniPlayer Is Nothing OrElse FrmMiniPlayer.IsDisposed Then
+
+                ' ENTER MINI MODE
+                PlayerIsMiniMode = True
+                Settings.VisualizerMiniMode = True
+
+                ' Hide main player completely
+                'FrmPlayer.Visible = False
+                FrmPlayer.MinimizeToTray()
+
+                ' Create and show mini player
+                FrmMiniPlayer = New PlayerMini
+                FrmMiniPlayer.Show()
+                FrmMiniPlayer.Activate()
+
+                FrmPlayer.LyricsOff()
+                FrmPlayer.ShowMedia()
+
             Else
-                If FrmDevTools.WindowState = FormWindowState.Minimized Then
-                    FrmDevTools.WindowState = FormWindowState.Normal
-                ElseIf FrmDevTools.Visible Then
-                    FrmDevTools.BringToFront()
-                Else
-                    FrmDevTools.Show()
-                End If
+
+                ' EXIT MINI MODE
+                PlayerIsMiniMode = False
+                Settings.VisualizerMiniMode = False
+
+                ' Close mini player
+                FrmMiniPlayer.Close()
+                FrmMiniPlayer = Nothing
+
+                ' Restore main player
+                'FrmPlayer.Visible = True
+                FrmPlayer.RestoreFromTray()
+
+                FrmPlayer.ShowMedia()
+
             End If
         End Sub
         Friend Sub ShowLibrary()
@@ -3622,6 +3608,20 @@ Namespace My
                     FrmChangeLog.StartPosition = FormStartPosition.CenterParent
                 End If
                 FrmChangeLog.ShowDialog()
+            End If
+        End Sub
+        Friend Sub ShowDevTools()
+            If FrmDevTools Is Nothing OrElse FrmDevTools.IsDisposed Then
+                FrmDevTools = New DevTools
+                FrmDevTools.Show()
+            Else
+                If FrmDevTools.WindowState = FormWindowState.Minimized Then
+                    FrmDevTools.WindowState = FormWindowState.Normal
+                ElseIf FrmDevTools.Visible Then
+                    FrmDevTools.BringToFront()
+                Else
+                    FrmDevTools.Show()
+                End If
             End If
         End Sub
 
