@@ -516,6 +516,9 @@ Public Class Player
         Sub Resize(width As Integer, height As Integer)
 
     End Interface
+    Friend Interface ICircularVisualizerHint
+        ReadOnly Property MiniPlayerSafeScale As Single
+    End Interface
     Friend Class VisualizerHostClass 'Host for Visualizers
         Private ReadOnly visualizers As Dictionary(Of String, IVisualizer)
         Private currentVisualizer As IVisualizer
@@ -763,7 +766,7 @@ Public Class Player
     End Class
     Private Class VisualizerRainbowBar
         Inherits UserControl
-        Implements IVisualizer
+        Implements IVisualizer, ICircularVisualizerHint
 
         ' Declarations
         Private ReadOnly updateTimer As Timer
@@ -804,6 +807,13 @@ Public Class Player
         Public Shadows Sub Resize(width As Integer, height As Integer) Implements IVisualizer.Resize
         End Sub
 
+        'ICircularVisualizerHint Implementation
+        Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
+            Get
+                Return 0.8F
+            End Get
+        End Property
+
         ' Handlers
         Private Sub OnTick(sender As Object, e As EventArgs)
             Me.Invalidate()
@@ -811,8 +821,8 @@ Public Class Player
         Protected Overrides Sub OnPaint(pe As PaintEventArgs)
             MyBase.OnPaint(pe)
             If audioData Is Nothing OrElse audioData.Length = 0 Then Exit Sub
-
             Dim g = pe.Graphics
+            g.Clear(App.CurrentTheme.BackColor)
             Dim maxHeight = Height
             Dim barCount As Integer
             Dim gain As Single
@@ -925,7 +935,7 @@ Public Class Player
     End Class
     Private Class VisualizerClassicSpectrumAnalyzer
         Inherits UserControl
-        Implements IVisualizer
+        Implements IVisualizer, ICircularVisualizerHint
 
         ' Timer and buffers
         Private ReadOnly updateTimer As Timer
@@ -985,6 +995,13 @@ Public Class Player
         End Sub
         Public Shadows Sub Resize(width As Integer, height As Integer) Implements IVisualizer.Resize
         End Sub
+
+        'ICircularVisualizerHint Implementation
+        Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
+            Get
+                Return 0.8F
+            End Get
+        End Property
 
         ' Handlers
         Private Sub OnTick(sender As Object, e As EventArgs)
@@ -1188,7 +1205,7 @@ Public Class Player
     End Class
     Private Class VisualizerCircularSpectrum
         Inherits UserControl
-        Implements IVisualizer
+        Implements IVisualizer, ICircularVisualizerHint
 
         ' Timer and buffers
         Private ReadOnly updateTimer As Timer
@@ -1226,6 +1243,13 @@ Public Class Player
         End Sub
         Public Shadows Sub Resize(width As Integer, height As Integer) Implements IVisualizer.Resize
         End Sub
+
+        'ICircularVisualizerHint Implementation
+        Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
+            Get
+                Return 1.0F
+            End Get
+        End Property
 
         ' Handlers
         Private Sub OnTick(sender As Object, e As EventArgs)
@@ -1377,7 +1401,7 @@ Public Class Player
     End Class
     Private Class VisualizerWaveform
         Inherits UserControl
-        Implements IVisualizer
+        Implements IVisualizer, ICircularVisualizerHint
 
         ' Declarations
         Private ReadOnly updateTimer As Timer
@@ -1415,6 +1439,13 @@ Public Class Player
         End Sub
         Public Shadows Sub Resize(width As Integer, height As Integer) Implements IVisualizer.Resize
         End Sub
+
+        'ICircularVisualizerHint Implementation
+        Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
+            Get
+                Return 0.8F
+            End Get
+        End Property
 
         ' Handlers
         Private Sub OnTick(sender As Object, e As EventArgs)
@@ -1506,7 +1537,7 @@ Public Class Player
     End Class
     Private Class VisualizerOscilloscope
         Inherits UserControl
-        Implements IVisualizer
+        Implements IVisualizer, ICircularVisualizerHint
 
         ' Declarations
         Private ReadOnly updateTimer As Timer
@@ -1562,6 +1593,13 @@ Public Class Player
             glowGraphics = Graphics.FromImage(glowBuffer)
             glowGraphics.Clear(App.CurrentTheme.BackColor)
         End Sub
+
+        'ICircularVisualizerHint Implementation
+        Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
+            Get
+                Return 1.0F
+            End Get
+        End Property
 
         ' Handlers
         Private Sub OnTick(sender As Object, e As EventArgs)
@@ -1730,7 +1768,7 @@ Public Class Player
     End Class
     Private Class VisualizerFractalCloud
         Inherits UserControl
-        Implements IVisualizer
+        Implements IVisualizer, ICircularVisualizerHint
 
         Private ReadOnly updateTimer As Timer
         Private audioData() As Single
@@ -1769,6 +1807,13 @@ Public Class Player
         End Sub
         Public Shadows Sub Resize(width As Integer, height As Integer) Implements IVisualizer.Resize
         End Sub
+
+        'ICircularVisualizerHint Implementation
+        Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
+            Get
+                Return 1.0F
+            End Get
+        End Property
 
         Private Sub OnTick(sender As Object, e As EventArgs)
             Me.Invalidate()
@@ -1924,7 +1969,7 @@ Public Class Player
     End Class
     Private Class VisualizerFractalJulia
         Inherits UserControl
-        Implements IVisualizer
+        Implements IVisualizer, ICircularVisualizerHint
 
         Private ReadOnly updateTimer As Timer
         Private audioData() As Single
@@ -1962,6 +2007,13 @@ Public Class Player
         Public Shadows Sub Resize(width As Integer, height As Integer) Implements IVisualizer.Resize
             ' Not Implemented
         End Sub
+
+        'ICircularVisualizerHint Implementation
+        Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
+            Get
+                Return 0.8F
+            End Get
+        End Property
 
         ' Handlers
         Private Sub OnTick(sender As Object, e As EventArgs)
@@ -2067,7 +2119,7 @@ Public Class Player
     End Class
     Friend Class VisualizerHyperspaceTunnel
         Inherits UserControl
-        Implements IVisualizer
+        Implements IVisualizer, ICircularVisualizerHint
 
         Private ReadOnly updateTimer As Timer
         Private audioData() As Single
@@ -2109,6 +2161,13 @@ Public Class Player
         End Sub
         Public Shadows Sub Resize(width As Integer, height As Integer) Implements IVisualizer.Resize
         End Sub
+
+        'ICircularVisualizerHint Implementation
+        Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
+            Get
+                Return 1.0F
+            End Get
+        End Property
 
         Private Sub OnTick(sender As Object, e As EventArgs)
             Invalidate()
@@ -2262,7 +2321,7 @@ Public Class Player
     End Class
     Private Class VisualizerStarField
         Inherits UserControl
-        Implements IVisualizer
+        Implements IVisualizer, ICircularVisualizerHint
 
         ' Declarations
         Private ReadOnly updateTimer As Timer
@@ -2309,6 +2368,13 @@ Public Class Player
         End Sub
         Public Shadows Sub Resize(width As Integer, height As Integer) Implements IVisualizer.Resize
         End Sub
+
+        'ICircularVisualizerHint Implementation
+        Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
+            Get
+                Return 1.0F
+            End Get
+        End Property
 
         ' Handlers
         Private Sub OnTick(sender As Object, e As EventArgs)
@@ -2415,7 +2481,7 @@ Public Class Player
     End Class
     Private Class VisualizerParticleNebula
         Inherits UserControl
-        Implements IVisualizer
+        Implements IVisualizer, ICircularVisualizerHint
 
         Private ReadOnly updateTimer As Timer
         Private audioData() As Single
@@ -2507,6 +2573,13 @@ Public Class Player
 
             oldCenter = newCenter
         End Sub
+
+        'ICircularVisualizerHint Implementation
+        Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
+            Get
+                Return 1.0F
+            End Get
+        End Property
 
         ' Handlers
         Private Sub OnTick(sender As Object, e As EventArgs)

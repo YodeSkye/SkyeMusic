@@ -304,7 +304,7 @@ Namespace My
 
         ' Forms & Tray
         Friend FrmPlayer As Player 'FmrPlayer is the main player window that provides advanced playback controls and displays detailed information about the currently playing media.
-        Friend FrmMiniPlayer As PlayerMini 'FrmMiniPlayer is the mini player window that provides basic playback controls.
+        Friend FrmMiniPlayer As PlayerMiniLayered 'FrmMiniPlayer is the mini player window that provides basic playback controls.
         Friend FrmLibrary As Library 'FrmLibrary is the main library window that displays the media library.
         Friend FrmDirectory As Directory 'FrmDirectory is the internet radio directory window that allows users to browse and play internet radio stations.
         Friend FrmHistory As History 'FrmHistory is the history window that displays the playback history and statistics.
@@ -3447,7 +3447,7 @@ Namespace My
                 FrmPlayer.MinimizeToTray()
 
                 ' Create and show mini player
-                FrmMiniPlayer = New PlayerMini
+                FrmMiniPlayer = New PlayerMiniLayered()
                 FrmMiniPlayer.Show()
                 FrmMiniPlayer.Activate()
 
