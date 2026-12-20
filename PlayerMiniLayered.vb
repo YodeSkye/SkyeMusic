@@ -26,7 +26,7 @@ Public Class PlayerMiniLayered
     Private ReadOnly _suppressLocationSave As Boolean = False
     Private ReadOnly _artLock As New Object()
 
-    Private ReadOnly _renderTimer As New Timer With {.Interval = 33} ' ~30 FPS for arc/visualizer
+    Private ReadOnly _renderTimer As New Timer With {.Interval = 16} ' ~60 FPS for arc/visualizer
     Private ReadOnly _topmostTimer As New Timer With {.Interval = 3000}
     Private ReadOnly _hoverTip As New Skye.UI.ToolTipEX
 
