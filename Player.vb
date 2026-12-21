@@ -820,9 +820,9 @@ Public Class Player
         End Sub
         Protected Overrides Sub OnPaint(pe As PaintEventArgs)
             MyBase.OnPaint(pe)
-            If audioData Is Nothing OrElse audioData.Length = 0 Then Exit Sub
             Dim g = pe.Graphics
             g.Clear(App.CurrentTheme.BackColor)
+            If audioData Is Nothing OrElse audioData.Length = 0 Then Exit Sub
             Dim maxHeight = Height
             Dim barCount As Integer
             Dim gain As Single
@@ -1009,9 +1009,9 @@ Public Class Player
         End Sub
         Protected Overrides Sub OnPaint(pe As PaintEventArgs)
             MyBase.OnPaint(pe)
-            If audioData Is Nothing OrElse audioData.Length < fftSize Then Exit Sub
-
             Dim g = pe.Graphics
+            g.Clear(App.CurrentTheme.BackColor)
+            If audioData Is Nothing OrElse audioData.Length < fftSize Then Exit Sub
 
             ' --- MiniMode vs FullMode configuration ---
             Dim barCount As Integer
@@ -1257,6 +1257,7 @@ Public Class Player
         End Sub
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             MyBase.OnPaint(e)
+            e.Graphics.Clear(App.CurrentTheme.BackColor)
 
             ' Snapshot FFT bins
             Dim bins() As Single
@@ -1376,7 +1377,6 @@ Public Class Player
 
             ' Render
             e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
-
             If fillMode Then
                 Dim bandPoints As New List(Of PointF)(outerPoints)
                 innerPoints.Reverse()
@@ -1453,9 +1453,9 @@ Public Class Player
         End Sub
         Protected Overrides Sub OnPaint(pe As PaintEventArgs)
             MyBase.OnPaint(pe)
-            If audioData Is Nothing OrElse audioData.Length = 0 Then Exit Sub
-
             Dim g = pe.Graphics
+            g.Clear(App.CurrentTheme.BackColor)
+            If audioData Is Nothing OrElse audioData.Length = 0 Then Exit Sub
 
             ' --- MiniMode vs FullMode configuration ---
             Dim fillEnabled As Boolean
@@ -1611,9 +1611,18 @@ Public Class Player
             Dim localRight() As Single = Nothing
 
             SyncLock Me
-                If waveform Is Nothing OrElse waveform.Length < 2 Then Exit Sub
+                If waveform Is Nothing OrElse waveform.Length < 2 Then
+                    If glowBuffer IsNot Nothing AndAlso App.Settings.Visualizers.OscilloscopeEnableGlow AndAlso Not (Settings.VisualizerMiniMode AndAlso App.Settings.Visualizers.OscilloscopeAllowMiniMode) Then
+                        Using fadeBrush As New SolidBrush(Color.FromArgb(App.Settings.Visualizers.OscilloscopeFadeAlpha, App.CurrentTheme.BackColor))
+                            glowGraphics.FillRectangle(fadeBrush, Me.ClientRectangle)
+                        End Using
+                        e.Graphics.DrawImageUnscaled(glowBuffer, 0, 0)
+                    Else
+                        e.Graphics.Clear(App.CurrentTheme.BackColor)
+                    End If
+                    Exit Sub
+                End If
                 localLeft = CType(waveform.Clone(), Single())
-
                 If App.Settings.Visualizers.OscilloscopeChannelMode = App.OscilloscopeChannelModes.StereoBoth AndAlso waveformRight IsNot Nothing Then
                     localRight = CType(waveformRight.Clone(), Single())
                 End If
@@ -1639,7 +1648,17 @@ Public Class Player
 
             ' Downsample for MiniMode clarity
             Dim renderCount As Integer = localLeft.Length \ downsample
-            If renderCount < 2 Then Exit Sub
+            If renderCount < 2 Then
+                If glowBuffer IsNot Nothing AndAlso App.Settings.Visualizers.OscilloscopeEnableGlow AndAlso Not (Settings.VisualizerMiniMode AndAlso App.Settings.Visualizers.OscilloscopeAllowMiniMode) Then
+                    Using fadeBrush As New SolidBrush(Color.FromArgb(App.Settings.Visualizers.OscilloscopeFadeAlpha, App.CurrentTheme.BackColor))
+                        glowGraphics.FillRectangle(fadeBrush, Me.ClientRectangle)
+                    End Using
+                    e.Graphics.DrawImageUnscaled(glowBuffer, 0, 0)
+                Else
+                    e.Graphics.Clear(App.CurrentTheme.BackColor)
+                End If
+                Exit Sub
+            End If
 
             Dim midY = Me.Height \ 2
             Dim stepX = Me.Width / CSng(renderCount - 1)

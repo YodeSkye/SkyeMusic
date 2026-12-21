@@ -5,6 +5,7 @@ Imports System.Runtime.InteropServices
 Public Class PlayerMiniLayered
     Inherits Form
 
+    ' DECLARATIONS
     Private Enum HitZone
         None
         Body
@@ -13,27 +14,24 @@ Public Class PlayerMiniLayered
         StopPlayback
         NextTrack
     End Enum
-
     Private ReadOnly _diameterDip As Single = 150.0F
     Private _albumArt As Image
     Private _currentTitle As String = ""
     Private _activeVisualizer As Player.IVisualizer
     Private _hoverZone As HitZone = HitZone.None
-    Private _lastTooltipText As String = ""
     Private _dragging As Boolean = False
     Private _dragOffset As Point
     Private _isPlaying As Boolean = False
     Private ReadOnly _suppressLocationSave As Boolean = False
     Private ReadOnly _artLock As New Object()
-
     Private ReadOnly _renderTimer As New Timer With {.Interval = 16} ' ~60 FPS for arc/visualizer
     Private ReadOnly _topmostTimer As New Timer With {.Interval = 3000}
-    Private ReadOnly _hoverTip As New Skye.UI.ToolTipEX
 
+    ' FORM EVENTS
     Protected Overrides ReadOnly Property CreateParams As CreateParams
         Get
             Dim cp = MyBase.CreateParams
-            cp.ExStyle = cp.ExStyle Or Skye.WinAPI.WS_EX_LAYERED
+            cp.ExStyle = (cp.ExStyle Or Skye.WinAPI.WS_EX_LAYERED Or Skye.WinAPI.WS_EX_TOOLWINDOW) And Not Skye.WinAPI.WS_EX_APPWINDOW
             Return cp
         End Get
     End Property
@@ -76,13 +74,12 @@ Public Class PlayerMiniLayered
         _renderTimer.Start()
 
         KeyPreview = True
+        ShowInTaskbar = False
     End Sub
     Private Sub PlayerMiniLayered_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
         _renderTimer.Stop()
         _topmostTimer.Stop()
         RemoveHandler App.FrmPlayer.TitleChanged, AddressOf OnTitleChanged
-        _hoverTip.HideTooltip()
-        _hoverTip.Dispose()
         App.FrmPlayer.MiniPlayerVisualizer = Nothing
         SyncLock _artLock
             _albumArt?.Dispose()
@@ -160,25 +157,78 @@ Public Class PlayerMiniLayered
 
         MyBase.OnKeyDown(e)
     End Sub
+    Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
+        MyBase.OnMouseMove(e)
 
-    Private Function GetVisualizerSafeScale() As Single
-        Dim hinted = TryCast(_activeVisualizer, Player.ICircularVisualizerHint)
-        If hinted Is Nothing Then Return 1.0F
+        If _dragging Then
+            Dim nextLoc = New Point(MousePosition.X - _dragOffset.X, MousePosition.Y - _dragOffset.Y)
+            CheckMove(nextLoc)
+            Me.Location = nextLoc
+            App.Settings.PlayerMiniLocation = nextLoc
+            RenderLayeredFrame()
+            Exit Sub
+        End If
 
-        Dim scale = hinted.MiniPlayerSafeScale
-        If Single.IsNaN(scale) OrElse Single.IsInfinity(scale) Then Return 1.0F
+        Dim zone = HitTest(e.Location)
+        If zone <> _hoverZone Then
+            _hoverZone = zone
+            RenderLayeredFrame()
+        End If
 
-        Return Math.Max(0.55F, Math.Min(1.0F, scale))
-    End Function
+    End Sub
+    Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
+        MyBase.OnMouseDown(e)
+        Dim zone = HitTest(e.Location)
 
-    Private Function GetDpiScale() As Single
-        Return Me.DeviceDpi / 96.0F
-    End Function
+        If e.Button = MouseButtons.Right AndAlso zone <> HitZone.None Then
+            ShowVisualizerMenu()
+            Exit Sub
+        End If
 
-    Private Function PixelDiameter() As Integer
-        Return Math.Max(64, CInt(Math.Round(_diameterDip * GetDpiScale())))
-    End Function
+        If e.Button = MouseButtons.Left Then
+            Select Case zone
+                Case HitZone.Previous
+                    App.FrmPlayer.PlayPrevious()
+                    SetPlayState()
+                Case HitZone.PlayPause
+                    App.FrmPlayer.TogglePlay()
+                    SetPlayState()
+                Case HitZone.StopPlayback
+                    App.FrmPlayer.UserStopPlay()
+                    SetPlayState()
+                Case HitZone.NextTrack
+                    App.FrmPlayer.PlayNext()
+                    SetPlayState()
+                Case HitZone.Body
+                    _dragging = True
+                    _dragOffset = New Point(MousePosition.X - Me.Left, MousePosition.Y - Me.Top)
+            End Select
+        End If
+    End Sub
+    Protected Overrides Sub OnMouseUp(e As MouseEventArgs)
+        MyBase.OnMouseUp(e)
+        _dragging = False
+    End Sub
 
+    ' HANDLERS
+    Private Sub OnRenderTimerTick(sender As Object, e As EventArgs)
+        If Not _dragging Then RenderLayeredFrame()
+    End Sub
+    Private Sub OnTitleChanged(newTitle As String)
+        If IsDisposed Then Exit Sub
+        _currentTitle = newTitle
+        RenderLayeredFrame()
+    End Sub
+    Private Sub EnforceTopMost(sender As Object, e As EventArgs)
+        If IsDisposed OrElse Not IsHandleCreated Then Exit Sub
+        Skye.WinAPI.SetWindowPos(
+            Me.Handle,
+            Skye.WinAPI.HWND_TOPMOST,
+            0, 0, 0, 0,
+            Skye.WinAPI.SWP_NOMOVE Or Skye.WinAPI.SWP_NOSIZE Or Skye.WinAPI.SWP_NOACTIVATE)
+    End Sub
+
+    ' DRAWING METHODS
     Private Sub RenderLayeredFrame()
         If IsDisposed OrElse Not IsHandleCreated Then Exit Sub
 
@@ -186,6 +236,7 @@ Public Class PlayerMiniLayered
         Dim strokePx = Math.Max(2.0F, 4.0F * GetDpiScale())
         Dim inset = Math.Min(strokePx, sizePx * 0.25F)
         Dim outerRect As New RectangleF(inset, inset, sizePx - inset * 2.0F, sizePx - inset * 2.0F)
+        Dim borderPx = Math.Max(1.0F, 2.5F * GetDpiScale())
 
         Using artSnapshot As Image = CloneAlbumArtSnapshot()
             Using surface As New Bitmap(sizePx, sizePx, PixelFormat.Format32bppArgb)
@@ -203,27 +254,32 @@ Public Class PlayerMiniLayered
                     ' 1. Circular interior: visualizer if active, otherwise album art
                     Using clipPath As New GraphicsPath()
                         clipPath.AddEllipse(outerRect)
-                        g.SetClip(clipPath, CombineMode.Replace)
 
                         Dim drewVisualizer = False
                         If App.FrmPlayer IsNot Nothing AndAlso App.FrmPlayer.Visualizer AndAlso _activeVisualizer IsNot Nothing Then
+                            g.SetClip(clipPath, CombineMode.Replace)
                             Try
                                 drewVisualizer = TryDrawVisualizerLayer(g, outerRect)
                             Catch ex As Exception
                                 Debug.WriteLine($"Viz layer error: {ex.Message}")
                                 drewVisualizer = False
                             End Try
+                            g.ResetClip()
                         End If
 
                         If Not drewVisualizer AndAlso artSnapshot IsNot Nothing Then
                             Try
-                                g.DrawImage(artSnapshot, outerRect)
+                                Dim artRect As New RectangleF(
+                                    outerRect.X + borderPx * 0.5F,
+                                    outerRect.Y + borderPx * 0.5F,
+                                    outerRect.Width - borderPx,
+                                    outerRect.Height - borderPx)
+                                DrawCircularImage(g, artSnapshot, artRect)
                             Catch
                                 ' Backing disc remains visible
                             End Try
                         End If
 
-                        g.ResetClip()
                     End Using
 
                     ' 2. Bottom-edge progress arc (inset by half stroke so it stays inside the circle)
@@ -244,23 +300,22 @@ Public Class PlayerMiniLayered
                     '        g.DrawArc(arcPen, arcRect, 90.0F - sweep / 2.0F, sweep)
                     '    End Using
                     'End If
-                End Using
 
+                    ' 3. Subtle circular outer border
+                    Dim borderRect As New RectangleF(
+                        outerRect.X + borderPx * 0.5F,
+                        outerRect.Y + borderPx * 0.5F,
+                        Math.Max(1.0F, outerRect.Width - borderPx),
+                        Math.Max(1.0F, outerRect.Height - borderPx))
+                    Using borderPen As New Pen(Color.FromArgb(180, App.CurrentTheme.ButtonBackColor), borderPx)
+                        g.DrawEllipse(borderPen, borderRect)
+                    End Using
+
+                End Using
                 PushBitmapToLayeredWindow(surface, Me.Location)
             End Using
         End Using
     End Sub
-    Private Function CloneAlbumArtSnapshot() As Image
-        SyncLock _artLock
-            If _albumArt Is Nothing Then Return Nothing
-            Try
-                Return New Bitmap(_albumArt)
-            Catch
-                Return Nothing
-            End Try
-        End SyncLock
-    End Function
-
     Private Sub DrawTopTransportBar(g As Graphics, sizePx As Integer, scale As Single)
         Dim barH = 26.0F * scale
         Dim barW = sizePx * 0.62F
@@ -291,135 +346,6 @@ Public Class PlayerMiniLayered
             Next
         End Using
     End Sub
-
-    Private Function HitTest(pt As Point) As HitZone
-        Dim sizePx = PixelDiameter()
-        Dim scale = GetDpiScale()
-        Dim barH = 26.0F * scale
-        Dim barW = sizePx * 0.62F
-        Dim barX = (sizePx - barW) / 2.0F
-        Dim barY = 10.0F * scale
-        Dim barRect = New RectangleF(barX, barY, barW, barH)
-
-        If barRect.Contains(pt) Then
-            Dim slot = CInt(Math.Floor((pt.X - barX) / (barW / 4.0F)))
-            Select Case slot
-                Case 0 : Return HitZone.Previous
-                Case 1 : Return HitZone.PlayPause
-                Case 2 : Return HitZone.StopPlayback
-                Case 3 : Return HitZone.NextTrack
-            End Select
-        End If
-
-        ' Outside circle -> transparent hit-through
-        Dim cx = sizePx / 2.0F
-        Dim cy = sizePx / 2.0F
-        Dim dx = pt.X - cx
-        Dim dy = pt.Y - cy
-        If (dx * dx + dy * dy) <= (cx * cx) Then Return HitZone.Body
-        Return HitZone.None
-    End Function
-
-    Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
-        MyBase.OnMouseMove(e)
-
-        If _dragging Then
-            Dim nextLoc = New Point(MousePosition.X - _dragOffset.X, MousePosition.Y - _dragOffset.Y)
-            CheckMove(nextLoc)
-            Me.Location = nextLoc
-            App.Settings.PlayerMiniLocation = nextLoc
-            RenderLayeredFrame()
-            Exit Sub
-        End If
-
-        Dim zone = HitTest(e.Location)
-        If zone <> _hoverZone Then
-            _hoverZone = zone
-            RenderLayeredFrame()
-        End If
-
-        Dim tip = GetTooltipForZone(zone)
-        If tip <> _lastTooltipText Then
-            _lastTooltipText = tip
-            If String.IsNullOrEmpty(tip) Then
-                _hoverTip.HideTooltip()
-            Else
-                _hoverTip.ShowTooltipAt(New System.Drawing.Point(e.X + 12, e.Y + 18), tip)
-            End If
-        End If
-    End Sub
-
-    Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
-        MyBase.OnMouseDown(e)
-        Dim zone = HitTest(e.Location)
-
-        If e.Button = MouseButtons.Right AndAlso zone <> HitZone.None Then
-            ShowVisualizerMenu()
-            Exit Sub
-        End If
-
-        If e.Button = MouseButtons.Left Then
-            Select Case zone
-                Case HitZone.Previous
-                    App.FrmPlayer.PlayPrevious()
-                    SetPlayState()
-                Case HitZone.PlayPause
-                    App.FrmPlayer.TogglePlay()
-                    SetPlayState()
-                Case HitZone.StopPlayback
-                    App.FrmPlayer.UserStopPlay()
-                    SetPlayState()
-                Case HitZone.NextTrack
-                    App.FrmPlayer.PlayNext()
-                    SetPlayState()
-                Case HitZone.Body
-                    _dragging = True
-                    _dragOffset = New Point(MousePosition.X - Me.Left, MousePosition.Y - Me.Top)
-            End Select
-        End If
-    End Sub
-
-    Protected Overrides Sub OnMouseUp(e As MouseEventArgs)
-        MyBase.OnMouseUp(e)
-        _dragging = False
-    End Sub
-
-    Private Function GetTooltipForZone(zone As HitZone) As String
-        Select Case zone
-            Case HitZone.Previous : Return "Previous Track"
-            Case HitZone.PlayPause : Return If(App.FrmPlayer.PlayState = App.PlayStates.Playing, "Pause", "Play")
-            Case HitZone.StopPlayback : Return "Stop"
-            Case HitZone.NextTrack : Return "Next Track"
-            Case HitZone.Body : Return If(String.IsNullOrWhiteSpace(_currentTitle), "Skye Music Mini Player", _currentTitle)
-            Case Else : Return ""
-        End Select
-    End Function
-
-
-    <System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)>
-    Private Structure DibBitmapInfoHeader
-        Public biSize As Integer
-        Public biWidth As Integer
-        Public biHeight As Integer
-        Public biPlanes As Short
-        Public biBitCount As Short
-        Public biCompression As Integer
-        Public biSizeImage As Integer
-        Public biXPelsPerMeter As Integer
-        Public biYPelsPerMeter As Integer
-        Public biClrUsed As Integer
-        Public biClrImportant As Integer
-    End Structure
-
-    <System.Runtime.InteropServices.DllImport("gdi32.dll", SetLastError:=True)>
-    Private Shared Function CreateDIBSection(
-    hdc As IntPtr,
-    ByRef pbmi As DibBitmapInfoHeader,
-    iUsage As UInteger,
-    ByRef ppvBits As IntPtr,
-    hSection As IntPtr,
-    dwOffset As UInteger) As IntPtr
-    End Function
     Private Sub PushBitmapToLayeredWindow(argbBitmap As Bitmap, screenPos As Point)
         If argbBitmap Is Nothing OrElse argbBitmap.Width <= 0 OrElse argbBitmap.Height <= 0 Then Exit Sub
 
@@ -432,7 +358,7 @@ Public Class PlayerMiniLayered
             Dim w = argbBitmap.Width
             Dim h = argbBitmap.Height
 
-            Dim bmi As New DibBitmapInfoHeader()
+            Dim bmi As New Skye.WinAPI.DibBitmapInfoHeader()
             bmi.biSize = System.Runtime.InteropServices.Marshal.SizeOf(bmi)
             bmi.biWidth = w
             bmi.biHeight = -h
@@ -441,7 +367,7 @@ Public Class PlayerMiniLayered
             bmi.biCompression = 0
 
             Dim bitsPtr As IntPtr = IntPtr.Zero
-            hBitmap = CreateDIBSection(memDc, bmi, 0UI, bitsPtr, IntPtr.Zero, 0UI)
+            hBitmap = Skye.WinAPI.CreateDIBSection(memDc, bmi, 0UI, bitsPtr, IntPtr.Zero, 0UI)
             If hBitmap = IntPtr.Zero OrElse bitsPtr = IntPtr.Zero Then Exit Try
 
             oldBitmap = Skye.WinAPI.SelectObject(memDc, hBitmap)
@@ -498,24 +424,21 @@ Public Class PlayerMiniLayered
         End Try
     End Sub
 
-    Private Function GetPlaybackProgress() As Single
-        ' Wire to your player duration/position safely (avoid divide-by-zero)
-        Return 0.0F
-    End Function
+    ' VISUALIZER METHODS
+    Friend Sub AttachVisualizer(v As Player.IVisualizer)
+        If App.FrmPlayer.MiniPlayerVisualizer IsNot Nothing AndAlso
+           App.FrmPlayer.MiniPlayerVisualizer IsNot v Then
+            App.FrmPlayer.MiniPlayerVisualizer.Stop()
+        End If
 
-    Private Function CreateRoundedRectPath(r As RectangleF, radius As Single) As GraphicsPath
-        Dim path As New GraphicsPath()
-        Dim d = radius * 2.0F
-        path.AddArc(r.X, r.Y, d, d, 180, 90)
-        path.AddArc(r.Right - d, r.Y, d, d, 270, 90)
-        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90)
-        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90)
-        path.CloseFigure()
-        Return path
-    End Function
+        _activeVisualizer = v
+        EnsureVisualizerHandle(_activeVisualizer?.DockedControl)
+        App.FrmPlayer.MiniPlayerVisualizer = v
 
-    ' Reuse your existing hooks:
+        _activeVisualizer?.Start()
 
+        RenderLayeredFrame()
+    End Sub
     Private Function EnsureVisualizerHandle(ctrl As Control) As Boolean
         If ctrl Is Nothing OrElse ctrl.IsDisposed Then Return False
         If Not ctrl.IsHandleCreated Then
@@ -561,14 +484,14 @@ Public Class PlayerMiniLayered
                     Using attrs As New ImageAttributes()
                         attrs.SetWrapMode(WrapMode.TileFlipXY)
                         g.DrawImage(
-                        snap,
-                        Rectangle.Round(vizRect),
-                        srcRect.X,
-                        srcRect.Y,
-                        srcRect.Width,
-                        srcRect.Height,
-                        GraphicsUnit.Pixel,
-                        attrs)
+                            snap,
+                            Rectangle.Round(vizRect),
+                            srcRect.X,
+                            srcRect.Y,
+                            srcRect.Width,
+                            srcRect.Height,
+                            GraphicsUnit.Pixel,
+                            attrs)
                     End Using
                 Finally
                     g.Restore(state)
@@ -581,7 +504,6 @@ Public Class PlayerMiniLayered
             Return False
         End Try
     End Function
-
     Private Function BitmapHasVisiblePixels(bmp As Bitmap) As Boolean
         Dim rect As New Rectangle(0, 0, bmp.Width, bmp.Height)
         Dim data = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb)
@@ -604,47 +526,15 @@ Public Class PlayerMiniLayered
             bmp.UnlockBits(data)
         End Try
     End Function
-
     Private Sub ShowVisualizerMenu()
         ' Reuse your existing ContextMenuStrip + App.ThemeMenu loop here
     End Sub
 
-    Private Sub CheckMove(ByRef location As Point)
-        Dim wa = My.Computer.Screen.WorkingArea
-        Dim d = PixelDiameter()
-        If location.X + d > wa.Right Then location.X = wa.Right - d
-        If location.Y + d > wa.Bottom Then location.Y = wa.Bottom - d
-        If location.X < wa.Left Then location.X = wa.Left
-        If location.Y < wa.Top Then location.Y = wa.Top
-    End Sub
-
-    Private Sub OnRenderTimerTick(sender As Object, e As EventArgs)
-        If Not _dragging Then RenderLayeredFrame()
-    End Sub
-
-    Private Sub OnTitleChanged(newTitle As String)
-        If IsDisposed Then Exit Sub
-        _currentTitle = newTitle
-        _lastTooltipText = "" ' Force tooltip refresh on next hover
-        RenderLayeredFrame()
-    End Sub
-
-    Private Sub EnforceTopMost(sender As Object, e As EventArgs)
-        If IsDisposed OrElse Not IsHandleCreated Then Exit Sub
-        Skye.WinAPI.SetWindowPos(
-            Me.Handle,
-            Skye.WinAPI.HWND_TOPMOST,
-            0, 0, 0, 0,
-            Skye.WinAPI.SWP_NOMOVE Or Skye.WinAPI.SWP_NOSIZE Or Skye.WinAPI.SWP_NOACTIVATE)
-    End Sub
-
-    ' --- Friend hooks expected by FrmPlayer / Options ---
-
+    ' INTEROP
     Friend Sub SetPlayState()
         _isPlaying = (App.FrmPlayer.PlayState = App.PlayStates.Playing)
         RenderLayeredFrame()
     End Sub
-
     Friend Sub SetAlbumArt(img As Image)
         Dim nextClone As Image = Nothing
 
@@ -665,23 +555,121 @@ Public Class PlayerMiniLayered
         oldArt?.Dispose()
         RenderLayeredFrame()
     End Sub
-
-    Friend Sub AttachVisualizer(v As Player.IVisualizer)
-        If App.FrmPlayer.MiniPlayerVisualizer IsNot Nothing AndAlso
-           App.FrmPlayer.MiniPlayerVisualizer IsNot v Then
-            App.FrmPlayer.MiniPlayerVisualizer.Stop()
-        End If
-
-        _activeVisualizer = v
-        EnsureVisualizerHandle(_activeVisualizer?.DockedControl)
-        App.FrmPlayer.MiniPlayerVisualizer = v
-
-        _activeVisualizer?.Start()
-
-        RenderLayeredFrame()
-    End Sub
-
+    Private Function GetPlaybackProgress() As Single
+        ' Wire to your player duration/position safely (avoid divide-by-zero)
+        Return 0.0F
+    End Function
     Friend Sub SetColors()
         RenderLayeredFrame()
     End Sub
+
+    ' HELPER METHODS
+    Private Function GetVisualizerSafeScale() As Single
+        Dim hinted = TryCast(_activeVisualizer, Player.ICircularVisualizerHint)
+        If hinted Is Nothing Then Return 1.0F
+
+        Dim scale = hinted.MiniPlayerSafeScale
+        If Single.IsNaN(scale) OrElse Single.IsInfinity(scale) Then Return 1.0F
+
+        Return Math.Max(0.55F, Math.Min(1.0F, scale))
+    End Function
+    Private Function GetDpiScale() As Single
+        Return Me.DeviceDpi / 96.0F
+    End Function
+    Private Function PixelDiameter() As Integer
+        Return Math.Max(64, CInt(Math.Round(_diameterDip * GetDpiScale())))
+    End Function
+    Private Function CloneAlbumArtSnapshot() As Image
+        SyncLock _artLock
+            If _albumArt Is Nothing Then Return Nothing
+            Try
+                Return New Bitmap(_albumArt)
+            Catch
+                Return Nothing
+            End Try
+        End SyncLock
+    End Function
+    Private Sub DrawCircularImage(g As Graphics, img As Image, dest As RectangleF)
+        Dim w = Math.Max(1, CInt(Math.Ceiling(dest.Width)))
+        Dim h = Math.Max(1, CInt(Math.Ceiling(dest.Height)))
+
+        ' 1. Resize cleanly with DrawImage (same path your old player uses)
+        Using scaled As New Bitmap(w, h, PixelFormat.Format32bppPArgb)
+            Using gs As Graphics = Graphics.FromImage(scaled)
+                gs.InterpolationMode = InterpolationMode.HighQualityBicubic
+                gs.CompositingQuality = CompositingQuality.HighQuality
+                gs.SmoothingMode = SmoothingMode.HighQuality
+                gs.PixelOffsetMode = PixelOffsetMode.HighQuality
+
+                ' Cover-crop math so aspect ratio stays intact
+                Dim scale = Math.Max(CSng(w) / img.Width, CSng(h) / img.Height)
+                Dim srcW = img.Width * scale
+                Dim srcH = img.Height * scale
+                Dim ox = (w - srcW) * 0.5F
+                Dim oy = (h - srcH) * 0.5F
+
+                gs.DrawImage(img, New RectangleF(ox, oy, srcW, srcH))
+            End Using
+
+            ' 2. Fill the anti-aliased circle at 1:1 (no brush scaling!)
+            Dim oldSmooth = g.SmoothingMode
+            Dim oldComp = g.CompositingQuality
+            g.SmoothingMode = SmoothingMode.AntiAlias
+            g.CompositingQuality = CompositingQuality.HighQuality
+
+            Using tb As New TextureBrush(scaled, WrapMode.Clamp)
+                tb.TranslateTransform(dest.X, dest.Y)
+                g.FillEllipse(tb, dest)
+            End Using
+
+            g.SmoothingMode = oldSmooth
+            g.CompositingQuality = oldComp
+        End Using
+    End Sub
+    Private Function CreateRoundedRectPath(r As RectangleF, radius As Single) As GraphicsPath
+        Dim path As New GraphicsPath()
+        Dim d = radius * 2.0F
+        path.AddArc(r.X, r.Y, d, d, 180, 90)
+        path.AddArc(r.Right - d, r.Y, d, d, 270, 90)
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90)
+        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90)
+        path.CloseFigure()
+        Return path
+    End Function
+    Private Function HitTest(pt As Point) As HitZone
+        Dim sizePx = PixelDiameter()
+        Dim scale = GetDpiScale()
+        Dim barH = 26.0F * scale
+        Dim barW = sizePx * 0.62F
+        Dim barX = (sizePx - barW) / 2.0F
+        Dim barY = 10.0F * scale
+        Dim barRect = New RectangleF(barX, barY, barW, barH)
+
+        If barRect.Contains(pt) Then
+            Dim slot = CInt(Math.Floor((pt.X - barX) / (barW / 4.0F)))
+            Select Case slot
+                Case 0 : Return HitZone.Previous
+                Case 1 : Return HitZone.PlayPause
+                Case 2 : Return HitZone.StopPlayback
+                Case 3 : Return HitZone.NextTrack
+            End Select
+        End If
+
+        ' Outside circle -> transparent hit-through
+        Dim cx = sizePx / 2.0F
+        Dim cy = sizePx / 2.0F
+        Dim dx = pt.X - cx
+        Dim dy = pt.Y - cy
+        If (dx * dx + dy * dy) <= (cx * cx) Then Return HitZone.Body
+        Return HitZone.None
+    End Function
+    Private Sub CheckMove(ByRef location As Point)
+        Dim wa = My.Computer.Screen.WorkingArea
+        Dim d = PixelDiameter()
+        If location.X + d > wa.Right Then location.X = wa.Right - d
+        If location.Y + d > wa.Bottom Then location.Y = wa.Bottom - d
+        If location.X < wa.Left Then location.X = wa.Left
+        If location.Y < wa.Top Then location.Y = wa.Top
+    End Sub
+
 End Class
