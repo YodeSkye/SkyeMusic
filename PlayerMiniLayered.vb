@@ -316,14 +316,7 @@ Public Class PlayerMiniLayered
                     End If
 
                     ' 2. Subtle circular outer border
-                    Dim borderRect As New RectangleF(
-                        outerRect.X + borderPx * 0.5F,
-                        outerRect.Y + borderPx * 0.5F,
-                        Math.Max(1.0F, outerRect.Width - borderPx),
-                        Math.Max(1.0F, outerRect.Height - borderPx))
-                    Using borderPen As New Pen(Color.FromArgb(180, App.CurrentTheme.ButtonBackColor), borderPx)
-                        g.DrawEllipse(borderPen, borderRect)
-                    End Using
+                    DrawOuterBevelFrame(g, sizePx, GetDpiScale())
 
                     ' 3. Top transport bar & bottom marquee pill
                     Dim scale = GetDpiScale()
@@ -343,10 +336,18 @@ Public Class PlayerMiniLayered
         Dim radius = Math.Min(Math.Min(pillRect.Width, pillRect.Height) * 0.45F, 18.0F * scale)
 
         Using path = CreateRoundedRectPath(pillRect, radius)
-            Using pillBrush As New SolidBrush(Color.FromArgb(215, App.CurrentTheme.ButtonBackColor))
+            Using pillBrush As New SolidBrush(Color.FromArgb(215, App.CurrentTheme.BackColor))
                 g.FillPath(pillBrush, path)
             End Using
-            Using borderPen As New Pen(Color.FromArgb(140, App.CurrentTheme.ButtonTextColor), Math.Max(1.0F, 1.0F * scale))
+
+            Dim baseCol = App.CurrentTheme.BackColor
+            Dim luminance = (0.299F * baseCol.R + 0.587F * baseCol.G + 0.114F * baseCol.B) / 255.0F
+            Dim edgeCol = If(luminance < 0.5F,
+                             ControlPaint.Light(baseCol, 0.45F),
+                             ControlPaint.Dark(baseCol, 0.45F))
+
+            Using borderPen As New Pen(Color.FromArgb(220, edgeCol), Math.Max(1.5F, 1.5F * scale))
+                borderPen.Alignment = Drawing2D.PenAlignment.Inset
                 g.DrawPath(borderPen, path)
             End Using
         End Using
@@ -365,7 +366,7 @@ Public Class PlayerMiniLayered
             If _hoverZone = zones(i) Then
                 Dim hoverRect = RectangleF.Inflate(slotRect, -3.0F * scale, -2.0F * scale)
                 Using hoverPath = CreateRoundedRectPath(hoverRect, hoverRect.Height * 0.45F)
-                    Using hoverBrush As New SolidBrush(Color.FromArgb(95, App.CurrentTheme.ButtonTextColor))
+                    Using hoverBrush As New SolidBrush(Color.FromArgb(95, App.CurrentTheme.BackColor))
                         g.FillPath(hoverBrush, hoverPath)
                     End Using
                 End Using
@@ -407,7 +408,7 @@ Public Class PlayerMiniLayered
                     sg.TextRenderingHint = Drawing.Text.TextRenderingHint.AntiAliasGridFit
                     sg.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
 
-                    Dim fg = App.CurrentTheme.ButtonTextColor
+                    Dim fg = App.CurrentTheme.TextColor
                     Dim yOffset = CInt(Math.Round(-4.0F * scale))
 
                     Using brush As New SolidBrush(fg)
@@ -450,6 +451,47 @@ Public Class PlayerMiniLayered
                 End Try
             End Using
         End Using
+    End Sub
+    Private Sub DrawOuterBevelFrame(g As Graphics, sizePx As Integer, scale As Single)
+        Dim prevSmooth = g.SmoothingMode
+        g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
+
+        Try
+            Dim rimWidth = Math.Max(4.0F, 7.0F * scale)
+            Dim inset = Math.Max(1.0F, 1.5F * scale)
+            Dim outerRect As New RectangleF(inset, inset, sizePx - inset * 2.0F, sizePx - inset * 2.0F)
+
+            ' 1. Outer dark lip / drop-edge for depth
+            Using outerPen As New Pen(Color.FromArgb(145, 0, 0, 0), Math.Max(1.5F, 2.0F * scale))
+                g.DrawEllipse(outerPen, outerRect)
+            End Using
+
+            ' 2. Directional metallic/theme bevel ring (top-left light -> bottom-right shadow)
+            Dim bevelRect = RectangleF.Inflate(outerRect, -rimWidth * 0.45F, -rimWidth * 0.45F)
+            Dim baseCol = App.CurrentTheme.BackColor
+            Dim hiCol = ControlPaint.Light(baseCol, 0.45F)
+            Dim loCol = ControlPaint.Dark(baseCol, 0.55F)
+
+            Using gradBrush As New Drawing2D.LinearGradientBrush(
+                New PointF(outerRect.Left, outerRect.Top),
+                New PointF(outerRect.Right, outerRect.Bottom),
+                Color.FromArgb(225, hiCol),
+                Color.FromArgb(235, loCol))
+
+                Using bevelPen As New Pen(gradBrush, rimWidth)
+                    g.DrawEllipse(bevelPen, bevelRect)
+                End Using
+            End Using
+
+            ' 3. Crisp top-left specular highlight arc (glass/metal catchlight)
+            Dim specRect = RectangleF.Inflate(outerRect, -1.5F * scale, -1.5F * scale)
+            Using specPen As New Pen(Color.FromArgb(150, Color.White), Math.Max(1.0F, 1.4F * scale))
+                g.DrawArc(specPen, specRect, 195.0F, 130.0F)
+            End Using
+
+        Finally
+            g.SmoothingMode = prevSmooth
+        End Try
     End Sub
     Private Sub PushBitmapToLayeredWindow(argbBitmap As Bitmap, screenPos As Point)
         If argbBitmap Is Nothing OrElse argbBitmap.Width <= 0 OrElse argbBitmap.Height <= 0 Then Exit Sub
