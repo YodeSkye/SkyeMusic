@@ -18,17 +18,17 @@ Public Class PlayerMiniLayered
     Private ReadOnly _diameterDip As Single = 150.0F
     Private _albumArt As Image
     Private _currentTitle As String = ""
+    Private _isPlaying As Boolean = False
     Private _activeVisualizer As Player.IVisualizer
+    Private _showingArt As Boolean = False
     Private _hoverZone As HitZone = HitZone.None
     Private _dragging As Boolean = False
     Private _dragOffset As Point
-    Private _isPlaying As Boolean = False
     Private ImagePlay As Image
     Private ImagePause As Image
     Private ImageStop As Image
     Private ImagePrevious As Image
     Private ImageNext As Image
-    Private ReadOnly _suppressLocationSave As Boolean = False
     Private ReadOnly _artLock As New Object()
     Private ReadOnly _renderTimer As New Timer With {.Interval = 16} ' ~60 FPS for arc/visualizer
     Private ReadOnly _topmostTimer As New Timer With {.Interval = 3000}
@@ -73,8 +73,8 @@ Public Class PlayerMiniLayered
         AddHandler _topmostTimer.Tick, AddressOf EnforceTopMost
         AddHandler _renderTimer.Tick, AddressOf OnRenderTimerTick
 
-        SetPlayState()
         SetButtonIcons()
+        SetPlayState()
         RenderLayeredFrame()
 
         _topmostTimer.Start()
@@ -164,30 +164,11 @@ Public Class PlayerMiniLayered
 
         MyBase.OnKeyDown(e)
     End Sub
-    Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
-        MyBase.OnMouseMove(e)
-
-        If _dragging Then
-            Dim nextLoc = New Point(MousePosition.X - _dragOffset.X, MousePosition.Y - _dragOffset.Y)
-            CheckMove(nextLoc)
-            Me.Location = nextLoc
-            App.Settings.PlayerMiniLocation = nextLoc
-            RenderLayeredFrame()
-            Exit Sub
-        End If
-
-        Dim zone = HitTest(e.Location)
-        If zone <> _hoverZone Then
-            _hoverZone = zone
-            RenderLayeredFrame()
-        End If
-
-    End Sub
     Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
         MyBase.OnMouseDown(e)
         Dim zone = HitTest(e.Location)
 
-        If e.Button = MouseButtons.Right AndAlso zone <> HitZone.None Then
+        If e.Button = MouseButtons.Right AndAlso zone <> HitZone.None AndAlso Not _showingArt Then
             ShowVisualizerMenu()
             Exit Sub
         End If
@@ -211,6 +192,25 @@ Public Class PlayerMiniLayered
                     _dragOffset = New Point(MousePosition.X - Me.Left, MousePosition.Y - Me.Top)
             End Select
         End If
+    End Sub
+    Protected Overrides Sub OnMouseMove(e As MouseEventArgs)
+        MyBase.OnMouseMove(e)
+
+        If _dragging Then
+            Dim nextLoc = New Point(MousePosition.X - _dragOffset.X, MousePosition.Y - _dragOffset.Y)
+            CheckMove(nextLoc)
+            Me.Location = nextLoc
+            App.Settings.PlayerMiniLocation = nextLoc
+            RenderLayeredFrame()
+            Exit Sub
+        End If
+
+        Dim zone = HitTest(e.Location)
+        If zone <> _hoverZone Then
+            _hoverZone = zone
+            RenderLayeredFrame()
+        End If
+
     End Sub
     Protected Overrides Sub OnMouseUp(e As MouseEventArgs)
         MyBase.OnMouseUp(e)
@@ -261,7 +261,7 @@ Public Class PlayerMiniLayered
 
                     ' 1. Circular interior: visualizer if active, otherwise album art
                     Dim drewVisualizer = False
-                    If App.FrmPlayer IsNot Nothing AndAlso App.FrmPlayer.Visualizer AndAlso _activeVisualizer IsNot Nothing Then
+                    If App.FrmPlayer IsNot Nothing AndAlso (App.FrmPlayer.Visualizer AndAlso _activeVisualizer IsNot Nothing) OrElse _albumArt Is Nothing Then
                         Dim vizState = g.Save()
                         Try
                             Using clipPath As New GraphicsPath()
@@ -275,6 +275,7 @@ Public Class PlayerMiniLayered
                         Finally
                             g.Restore(vizState)
                         End Try
+                        _showingArt = False
                     End If
 
                     If Not drewVisualizer AndAlso artSnapshot IsNot Nothing Then
@@ -288,6 +289,7 @@ Public Class PlayerMiniLayered
                         Catch
                             ' Backing disc remains visible
                         End Try
+                        _showingArt = True
                     End If
 
                     ' 2. Subtle circular outer border
@@ -528,7 +530,40 @@ Public Class PlayerMiniLayered
         End Try
     End Function
     Private Sub ShowVisualizerMenu()
-        ' Reuse your existing ContextMenuStrip + App.ThemeMenu loop here
+        Dim menu As New ContextMenuStrip With {
+            .Font = App.CurrentTheme.SubBaseFont}
+        App.ThemeMenu(menu)
+
+        ' Loop through available visualizers
+        For Each vizName In App.FrmPlayer.VisualizerHost.GetVisualizerNames()
+            Dim item As New ToolStripMenuItem(vizName) With {
+            .Font = menu.Font
+        }
+
+            ' Check the active one
+            If vizName.Equals(App.Settings.Visualizer, StringComparison.OrdinalIgnoreCase) Then
+                item.Checked = True
+            End If
+
+            AddHandler item.Click,
+            Sub()
+                ' Update global selection
+                App.Settings.Visualizer = vizName
+
+                ' Reload main player visualizer
+                App.FrmPlayer.ShowMedia()
+
+                ' Reload mini visualizer
+                Dim vType = App.FrmPlayer.VisualizerHost.GetTypeFromName(vizName)
+                Dim miniV = CType(Activator.CreateInstance(vType), Player.IVisualizer)
+                AttachVisualizer(miniV)
+                miniV.Start()
+            End Sub
+
+            menu.Items.Add(item)
+        Next
+
+        menu.Show(Cursor.Position)
     End Sub
 
     ' INTEROP
@@ -567,7 +602,6 @@ Public Class PlayerMiniLayered
         ImagePrevious = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerPrevious, CurrentTheme.ButtonTextColor), 16)
         ImageNext = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerNext, CurrentTheme.ButtonTextColor), 16)
     End Sub
-
     Friend Sub SetColors()
         SetButtonIcons()
         RenderLayeredFrame()
