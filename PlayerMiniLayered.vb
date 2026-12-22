@@ -21,6 +21,8 @@ Public Class PlayerMiniLayered
     Private _isPlaying As Boolean = False
     Private _activeVisualizer As Player.IVisualizer
     Private _showingArt As Boolean = False
+    Private _marqueeOffsetPx As Single = 0.0F
+    Private _lastMarqueeTick As Long = Environment.TickCount64
     Private _hoverZone As HitZone = HitZone.None
     Private _dragging As Boolean = False
     Private _dragOffset As Point
@@ -75,6 +77,7 @@ Public Class PlayerMiniLayered
 
         SetButtonIcons()
         SetPlayState()
+        SyncLayeredBounds()
         RenderLayeredFrame()
 
         _topmostTimer.Start()
@@ -88,6 +91,7 @@ Public Class PlayerMiniLayered
         _topmostTimer.Stop()
         RemoveHandler App.FrmPlayer.TitleChanged, AddressOf OnTitleChanged
         App.FrmPlayer.MiniPlayerVisualizer = Nothing
+        DisposeButtonIcons()
         SyncLock _artLock
             _albumArt?.Dispose()
             _albumArt = Nothing
@@ -164,7 +168,15 @@ Public Class PlayerMiniLayered
 
         MyBase.OnKeyDown(e)
     End Sub
+    Protected Overrides Sub OnMouseLeave(e As EventArgs)
+        MyBase.OnMouseLeave(e)
+        If _hoverZone <> HitZone.None Then
+            _hoverZone = HitZone.None
+            RenderLayeredFrame()
+        End If
+    End Sub
     Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
+
         MyBase.OnMouseDown(e)
         Dim zone = HitTest(e.Location)
 
@@ -189,7 +201,8 @@ Public Class PlayerMiniLayered
                     SetPlayState()
                 Case HitZone.Body
                     _dragging = True
-                    _dragOffset = New Point(MousePosition.X - Me.Left, MousePosition.Y - Me.Top)
+                    Me.Capture = True
+                    _dragOffset = New Point(Control.MousePosition.X - Me.Left, Control.MousePosition.Y - Me.Top)
             End Select
         End If
     End Sub
@@ -215,15 +228,20 @@ Public Class PlayerMiniLayered
     Protected Overrides Sub OnMouseUp(e As MouseEventArgs)
         MyBase.OnMouseUp(e)
         _dragging = False
+        Me.Capture = False
     End Sub
 
     ' HANDLERS
     Private Sub OnRenderTimerTick(sender As Object, e As EventArgs)
-        If Not _dragging Then RenderLayeredFrame()
+        Dim hoverChanged = SyncHoverFromScreenCursor()
+        If Not _dragging OrElse hoverChanged Then
+            RenderLayeredFrame()
+        End If
     End Sub
     Private Sub OnTitleChanged(newTitle As String)
         If IsDisposed Then Exit Sub
         _currentTitle = newTitle
+        _marqueeOffsetPx = 0.0F
         RenderLayeredFrame()
     End Sub
     Private Sub EnforceTopMost(sender As Object, e As EventArgs)
@@ -301,40 +319,111 @@ Public Class PlayerMiniLayered
                     Using borderPen As New Pen(Color.FromArgb(180, App.CurrentTheme.ButtonBackColor), borderPx)
                         g.DrawEllipse(borderPen, borderRect)
                     End Using
+
+                    ' 3. Top transport bar & bottom marquee pill
+                    Dim scale = GetDpiScale()
+                    DrawOverlayPill(g, sizePx, scale)
+
                 End Using
 
                 PushBitmapToLayeredWindow(surface, Me.Location)
             End Using
         End Using
     End Sub
-    Private Sub DrawTopTransportBar(g As Graphics, sizePx As Integer, scale As Single)
-        Dim barH = 26.0F * scale
-        Dim barW = sizePx * 0.62F
-        Dim barX = (sizePx - barW) / 2.0F
-        Dim barY = 10.0F * scale
+    Private Sub DrawOverlayPill(g As Graphics, sizePx As Integer, scale As Single)
+        If _hoverZone = HitZone.None AndAlso Not _dragging Then Exit Sub
 
-        Using pillBrush As New SolidBrush(Color.FromArgb(190, 20, 20, 24))
-            Using path = CreateRoundedRectPath(New RectangleF(barX, barY, barW, barH), barH / 2.0F)
+        Dim layout = GetOverlayLayout(sizePx, scale)
+        Dim pillRect = layout.PillRect
+        Dim radius = Math.Min(Math.Min(pillRect.Width, pillRect.Height) * 0.45F, 18.0F * scale)
+
+        Using path = CreateRoundedRectPath(pillRect, radius)
+            Using pillBrush As New SolidBrush(Color.FromArgb(215, App.CurrentTheme.ButtonBackColor))
                 g.FillPath(pillBrush, path)
+            End Using
+            Using borderPen As New Pen(Color.FromArgb(140, App.CurrentTheme.ButtonTextColor), Math.Max(1.0F, 1.0F * scale))
+                g.DrawPath(borderPen, path)
             End Using
         End Using
 
-        ' 4 equal hit slots: Prev, Play/Pause, Stop, Next
-        Dim slotW = barW / 4.0F
         Dim zones = {HitZone.Previous, HitZone.PlayPause, HitZone.StopPlayback, HitZone.NextTrack}
-        Dim glyphs = {"|<", If(App.FrmPlayer.PlayState = App.PlayStates.Playing, "||", ">"), "[]", ">|"}
+        Dim playPauseIcon = If(_isPlaying, ImagePause, ImagePlay)
+        Dim icons = {ImagePrevious, playPauseIcon, ImageStop, ImageNext}
 
-        Using fnt As New Font("Segoe UI Symbol", Math.Max(8.0F, 9.5F * scale), FontStyle.Bold)
-            For i = 0 To 3
-                Dim r = New RectangleF(barX + i * slotW, barY, slotW, barH)
-                If _hoverZone = zones(i) Then
-                    Using hoverBr As New SolidBrush(Color.FromArgb(90, App.CurrentTheme.ButtonBackColor))
-                        g.FillRectangle(hoverBr, r)
+        For i = 0 To 3
+            Dim slotRect As New RectangleF(
+                layout.ButtonRowRect.X + i * layout.SlotWidth,
+                layout.ButtonRowRect.Y,
+                layout.SlotWidth,
+                layout.ButtonRowRect.Height)
+
+            If _hoverZone = zones(i) Then
+                Dim hoverRect = RectangleF.Inflate(slotRect, -3.0F * scale, -2.0F * scale)
+                Using hoverPath = CreateRoundedRectPath(hoverRect, hoverRect.Height * 0.45F)
+                    Using hoverBrush As New SolidBrush(Color.FromArgb(95, App.CurrentTheme.ButtonTextColor))
+                        g.FillPath(hoverBrush, hoverPath)
                     End Using
-                End If
-                TextRenderer.DrawText(g, glyphs(i), fnt, Rectangle.Round(r), Color.White,
-                                      TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
-            Next
+                End Using
+            End If
+
+            Dim icon = icons(i)
+            If icon IsNot Nothing Then
+                Dim drawSize = Math.Min(CSng(icon.Width), Math.Min(slotRect.Width, slotRect.Height) * 0.64F)
+                Dim dst As New RectangleF(
+                    slotRect.X + (slotRect.Width - drawSize) * 0.5F,
+                    slotRect.Y + (slotRect.Height - drawSize) * 0.5F,
+                    drawSize,
+                    drawSize)
+                g.DrawImage(icon, dst)
+            End If
+        Next
+
+        Dim title = If(_currentTitle, "").Trim()
+        If title.Length > 0 Then
+            DrawClippedMarquee(g, title, layout.MarqueeRect, scale)
+        End If
+    End Sub
+    Private Sub DrawClippedMarquee(g As Graphics, title As String, bounds As RectangleF, scale As Single)
+        Dim w = Math.Max(1, CInt(Math.Floor(bounds.Width)))
+        Dim h = Math.Max(1, CInt(Math.Floor(bounds.Height)))
+        If w <= 4 OrElse h <= 4 Then Exit Sub
+
+        Using font As New Font(App.CurrentTheme.BaseFont.FontFamily, Math.Max(10.0F, 10.0F * scale), FontStyle.Regular)
+            Dim textSize = TextRenderer.MeasureText(title, font)
+            Dim now = Environment.TickCount64
+            Dim dtSec = Math.Min(0.1F, Math.Max(0.0F, (now - _lastMarqueeTick) / 1000.0F))
+            If Not _dragging Then _lastMarqueeTick = now
+
+            Using strip As New Bitmap(w, h, PixelFormat.Format32bppArgb)
+                Using sg = Graphics.FromImage(strip)
+                    sg.Clear(Color.Transparent)
+                    Dim fg = App.CurrentTheme.ButtonTextColor
+
+                    If textSize.Width <= w Then
+                        _marqueeOffsetPx = 0.0F
+                        TextRenderer.DrawText(sg, title, font, New Rectangle(0, 0, w, h), fg,
+                            TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding)
+                    Else
+                        Dim speedPx = 22.0F * scale
+                        Dim gapPx = 24.0F * scale
+                        Dim cycleW = Math.Max(1.0F, textSize.Width + gapPx)
+                        If Not _dragging Then
+                            _marqueeOffsetPx = (_marqueeOffsetPx + speedPx * dtSec) Mod cycleW
+                        End If
+
+                        Dim y = (h - textSize.Height) \ 2
+                        Dim x1 = CInt(Math.Floor(-_marqueeOffsetPx))
+                        TextRenderer.DrawText(sg, title, font, New Point(x1, y), fg, TextFormatFlags.NoPadding)
+
+                        Dim x2 = x1 + CInt(Math.Round(cycleW))
+                        If x2 < w Then
+                            TextRenderer.DrawText(sg, title, font, New Point(x2, y), fg, TextFormatFlags.NoPadding)
+                        End If
+                    End If
+                End Using
+
+                g.DrawImage(strip, bounds.X, bounds.Y, w, h)
+            End Using
         End Using
     End Sub
     Private Sub PushBitmapToLayeredWindow(argbBitmap As Bitmap, screenPos As Point)
@@ -595,19 +684,20 @@ Public Class PlayerMiniLayered
         ' Wire to your player duration/position safely (avoid divide-by-zero)
         Return 0.0F
     End Function
-    Private Sub SetButtonIcons()
-        ImagePlay = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerPlay, CurrentTheme.ButtonTextColor), 16)
-        ImagePause = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerPause, CurrentTheme.ButtonTextColor), 16)
-        ImageStop = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerStop, CurrentTheme.ButtonTextColor), 16)
-        ImagePrevious = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerPrevious, CurrentTheme.ButtonTextColor), 16)
-        ImageNext = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerNext, CurrentTheme.ButtonTextColor), 16)
-    End Sub
     Friend Sub SetColors()
         SetButtonIcons()
         RenderLayeredFrame()
     End Sub
 
     ' HELPER METHODS
+    Private Sub SyncLayeredBounds()
+        Dim d = PixelDiameter()
+        AutoScaleMode = AutoScaleMode.None
+        FormBorderStyle = FormBorderStyle.None
+        If Me.Size.Width <> d OrElse Me.Size.Height <> d Then
+            Me.Size = New Size(d, d)
+        End If
+    End Sub
     Private Function GetVisualizerSafeScale() As Single
         Dim hinted = TryCast(_activeVisualizer, Player.ICircularVisualizerHint)
         If hinted Is Nothing Then Return 1.0F
@@ -622,6 +712,13 @@ Public Class PlayerMiniLayered
     End Function
     Private Function PixelDiameter() As Integer
         Return Math.Max(64, CInt(Math.Round(_diameterDip * GetDpiScale())))
+    End Function
+    Private Function GetTransportBarRect(sizePx As Integer, scale As Single) As RectangleF
+        Dim barH = 26.0F * scale
+        Dim barW = sizePx * 0.64F
+        Dim barX = (sizePx - barW) * 0.5F
+        Dim barY = 12.0F * scale
+        Return New RectangleF(barX, barY, barW, barH)
     End Function
     Private Function CloneAlbumArtSnapshot() As Image
         SyncLock _artLock
@@ -731,17 +828,28 @@ Public Class PlayerMiniLayered
         path.CloseFigure()
         Return path
     End Function
+    Private Function SyncHoverFromScreenCursor() As Boolean
+        If _dragging OrElse IsDisposed OrElse Not IsHandleCreated Then Return False
+        Dim clientPt = Me.PointToClient(Control.MousePosition)
+        Dim zone = HitTest(clientPt)
+        If zone <> _hoverZone Then
+            _hoverZone = zone
+            Return True
+        End If
+        Return False
+    End Function
     Private Function HitTest(pt As Point) As HitZone
         Dim sizePx = PixelDiameter()
         Dim scale = GetDpiScale()
-        Dim barH = 26.0F * scale
-        Dim barW = sizePx * 0.62F
-        Dim barX = (sizePx - barW) / 2.0F
-        Dim barY = 10.0F * scale
-        Dim barRect = New RectangleF(barX, barY, barW, barH)
 
-        If barRect.Contains(pt) Then
-            Dim slot = CInt(Math.Floor((pt.X - barX) / (barW / 4.0F)))
+        Dim r = sizePx * 0.5F
+        Dim dx = pt.X - r
+        Dim dy = pt.Y - r
+        If (dx * dx + dy * dy) > (r * r) Then Return HitZone.None
+
+        Dim layout = GetOverlayLayout(sizePx, scale)
+        If layout.ButtonRowRect.Contains(pt.X, pt.Y) Then
+            Dim slot = Math.Max(0, Math.Min(3, CInt(Math.Floor((pt.X - layout.ButtonRowRect.X) / layout.SlotWidth))))
             Select Case slot
                 Case 0 : Return HitZone.Previous
                 Case 1 : Return HitZone.PlayPause
@@ -750,14 +858,61 @@ Public Class PlayerMiniLayered
             End Select
         End If
 
-        ' Outside circle -> transparent hit-through
-        Dim cx = sizePx / 2.0F
-        Dim cy = sizePx / 2.0F
-        Dim dx = pt.X - cx
-        Dim dy = pt.Y - cy
-        If (dx * dx + dy * dy) <= (cx * cx) Then Return HitZone.Body
-        Return HitZone.None
+        Return HitZone.Body
     End Function
+
+
+    Private Structure OverlayLayout
+        Public PillRect As RectangleF
+        Public ButtonRowRect As RectangleF
+        Public MarqueeRect As RectangleF
+        Public SlotWidth As Single
+    End Structure
+    Private Function GetOverlayLayout(sizePx As Integer, scale As Single) As OverlayLayout
+        Dim pillW = sizePx * 0.76F
+        Dim pillH = 44.0F * scale
+        Dim pillX = (sizePx - pillW) * 0.5F
+        Dim pillY = (sizePx - pillH) * 0.5F
+        Dim pillRect As New RectangleF(pillX, pillY, pillW, pillH)
+
+        Dim btnRowH = pillH * 0.55F
+        Dim buttonRowRect As New RectangleF(pillX, pillY, pillW, btnRowH)
+        Dim marqueeRect As New RectangleF(
+            pillX + 8.0F * scale,
+            pillY + btnRowH,
+            pillW - 16.0F * scale,
+            pillH - btnRowH)
+
+        Return New OverlayLayout With {
+            .PillRect = pillRect,
+            .ButtonRowRect = buttonRowRect,
+            .MarqueeRect = marqueeRect,
+            .SlotWidth = pillW / 4.0F
+        }
+    End Function
+
+
+    Private Sub SetButtonIcons()
+        DisposeButtonIcons()
+        Dim tint = App.CurrentTheme.ButtonTextColor
+        Dim iconPx = Math.Max(16, CInt(Math.Round(16.0F * GetDpiScale())))
+
+        ImagePlay = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerPlay, tint), iconPx)
+        ImagePause = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerPause, tint), iconPx)
+        ImageStop = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerStop, tint), iconPx)
+        ImagePrevious = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerPrevious, tint), iconPx)
+        ImageNext = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerNext, tint), iconPx)
+    End Sub
+    Private Sub DisposeButtonIcons()
+        For Each img In {ImagePlay, ImagePause, ImageStop, ImagePrevious, ImageNext}
+            img?.Dispose()
+        Next
+        ImagePlay = Nothing
+        ImagePause = Nothing
+        ImageStop = Nothing
+        ImagePrevious = Nothing
+        ImageNext = Nothing
+    End Sub
     Private Sub CheckMove(ByRef location As Point)
         Dim wa = System.Windows.Forms.Screen.FromPoint(location).WorkingArea
         Dim d = Math.Max(16, PixelDiameter())
