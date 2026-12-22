@@ -199,7 +199,7 @@ Public Class PlayerMiniLayered
         If _dragging Then
             Dim nextLoc = New Point(MousePosition.X - _dragOffset.X, MousePosition.Y - _dragOffset.Y)
             CheckMove(nextLoc)
-            Me.Location = nextLoc
+            Location = nextLoc
             App.Settings.PlayerMiniLocation = nextLoc
             RenderLayeredFrame()
             Exit Sub
