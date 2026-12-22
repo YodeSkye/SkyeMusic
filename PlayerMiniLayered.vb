@@ -245,6 +245,7 @@ Public Class PlayerMiniLayered
                     g.SmoothingMode = SmoothingMode.AntiAlias
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic
                     g.PixelOffsetMode = PixelOffsetMode.Half
+                    g.CompositingMode = CompositingMode.SourceOver
 
                     ' 0. Solid circular theme backing disc
                     Using baseBrush As New SolidBrush(App.CurrentTheme.BackColor)
@@ -252,56 +253,37 @@ Public Class PlayerMiniLayered
                     End Using
 
                     ' 1. Circular interior: visualizer if active, otherwise album art
-                    Using clipPath As New GraphicsPath()
-                        clipPath.AddEllipse(outerRect)
-
-                        Dim drewVisualizer = False
-                        If App.FrmPlayer IsNot Nothing AndAlso App.FrmPlayer.Visualizer AndAlso _activeVisualizer IsNot Nothing Then
-                            g.SetClip(clipPath, CombineMode.Replace)
-                            Try
+                    Dim drewVisualizer = False
+                    If App.FrmPlayer IsNot Nothing AndAlso App.FrmPlayer.Visualizer AndAlso _activeVisualizer IsNot Nothing Then
+                        Dim vizState = g.Save()
+                        Try
+                            Using clipPath As New GraphicsPath()
+                                clipPath.AddEllipse(outerRect)
+                                g.SetClip(clipPath, CombineMode.Replace)
                                 drewVisualizer = TryDrawVisualizerLayer(g, outerRect)
-                            Catch ex As Exception
-                                Debug.WriteLine($"Viz layer error: {ex.Message}")
-                                drewVisualizer = False
-                            End Try
-                            g.ResetClip()
-                        End If
+                            End Using
+                        Catch ex As Exception
+                            Debug.WriteLine($"Viz layer error: {ex.Message}")
+                            drewVisualizer = False
+                        Finally
+                            g.Restore(vizState)
+                        End Try
+                    End If
 
-                        If Not drewVisualizer AndAlso artSnapshot IsNot Nothing Then
-                            Try
-                                Dim artRect As New RectangleF(
-                                    outerRect.X + borderPx * 0.5F,
-                                    outerRect.Y + borderPx * 0.5F,
-                                    outerRect.Width - borderPx,
-                                    outerRect.Height - borderPx)
-                                DrawCircularImage(g, artSnapshot, artRect)
-                            Catch
-                                ' Backing disc remains visible
-                            End Try
-                        End If
+                    If Not drewVisualizer AndAlso artSnapshot IsNot Nothing Then
+                        Try
+                            Dim artRect As New RectangleF(
+                                outerRect.X + borderPx * 0.5F,
+                                outerRect.Y + borderPx * 0.5F,
+                                outerRect.Width - borderPx,
+                                outerRect.Height - borderPx)
+                            DrawCircularImage(g, artSnapshot, artRect)
+                        Catch
+                            ' Backing disc remains visible
+                        End Try
+                    End If
 
-                    End Using
-
-                    ' 2. Bottom-edge progress arc (inset by half stroke so it stays inside the circle)
-                    'Dim progress = GetPlaybackProgress()
-                    'If progress > 0.0F Then
-                    '    Dim halfStroke = strokePx * 0.5F
-                    '    Dim arcRect As New RectangleF(
-                    '    outerRect.X + halfStroke,
-                    '    outerRect.Y + halfStroke,
-                    '    Math.Max(1.0F, outerRect.Width - strokePx),
-                    '    Math.Max(1.0F, outerRect.Height - strokePx))
-
-                    '    Using arcPen As New Pen(App.CurrentTheme.ButtonBackColor, strokePx) With {
-                    '    .StartCap = LineCap.Round,
-                    '    .EndCap = LineCap.Round
-                    '}
-                    '        Dim sweep = 140.0F * Math.Min(1.0F, Math.Max(0.0F, progress))
-                    '        g.DrawArc(arcPen, arcRect, 90.0F - sweep / 2.0F, sweep)
-                    '    End Using
-                    'End If
-
-                    ' 3. Subtle circular outer border
+                    ' 2. Subtle circular outer border
                     Dim borderRect As New RectangleF(
                         outerRect.X + borderPx * 0.5F,
                         outerRect.Y + borderPx * 0.5F,
@@ -310,8 +292,8 @@ Public Class PlayerMiniLayered
                     Using borderPen As New Pen(Color.FromArgb(180, App.CurrentTheme.ButtonBackColor), borderPx)
                         g.DrawEllipse(borderPen, borderRect)
                     End Using
-
                 End Using
+
                 PushBitmapToLayeredWindow(surface, Me.Location)
             End Using
         End Using
@@ -462,40 +444,52 @@ Public Class PlayerMiniLayered
                 ctrl.DrawToBitmap(snap, New Rectangle(0, 0, w, h))
                 If Not BitmapHasVisiblePixels(snap) Then Return False
 
-                ' Inset source rect by 2px if the control draws a 1px border
                 Dim trim = If(Math.Min(w, h) > 12, 2, 0)
                 Dim sideSrc = Math.Max(1, Math.Min(w, h) - trim * 2)
                 Dim srcRect As New RectangleF(trim, trim, sideSrc, sideSrc)
 
                 Dim safeScale = GetVisualizerSafeScale()
-                Dim sideDst = Math.Min(target.Width, target.Height) * safeScale
-                Dim vizRect As New RectangleF(
-                target.X + (target.Width - sideDst) / 2.0F,
-                target.Y + (target.Height - sideDst) / 2.0F,
-                sideDst,
-                sideDst)
+                Dim sideDst = Math.Max(1, CInt(Math.Round(Math.Min(target.Width, target.Height) * safeScale)))
 
-                Dim state = g.Save()
-                Try
-                    g.SmoothingMode = SmoothingMode.AntiAlias
-                    g.InterpolationMode = InterpolationMode.HighQualityBicubic
-                    g.PixelOffsetMode = PixelOffsetMode.Half
+                Using vizBmp As New Bitmap(sideDst, sideDst, PixelFormat.Format32bppArgb)
+                    Using vg = Graphics.FromImage(vizBmp)
+                        vg.Clear(Color.Transparent)
+                        vg.SmoothingMode = SmoothingMode.AntiAlias
+                        vg.InterpolationMode = InterpolationMode.HighQualityBicubic
+                        vg.PixelOffsetMode = PixelOffsetMode.Half
+                        vg.CompositingMode = CompositingMode.SourceOver
 
-                    Using attrs As New ImageAttributes()
-                        attrs.SetWrapMode(WrapMode.TileFlipXY)
-                        g.DrawImage(
-                            snap,
-                            Rectangle.Round(vizRect),
-                            srcRect.X,
-                            srcRect.Y,
-                            srcRect.Width,
-                            srcRect.Height,
-                            GraphicsUnit.Pixel,
-                            attrs)
+                        Using attrs As New ImageAttributes()
+                            attrs.SetWrapMode(WrapMode.Clamp)
+                            vg.DrawImage(
+                                snap,
+                                New Rectangle(0, 0, sideDst, sideDst),
+                                srcRect.X,
+                                srcRect.Y,
+                                srcRect.Width,
+                                srcRect.Height,
+                                GraphicsUnit.Pixel,
+                                attrs)
+                        End Using
                     End Using
-                Finally
-                    g.Restore(state)
-                End Try
+
+                    ' Fade the outer 2px of the snapshot so 1.0F corners cannot sawtooth the rim
+                    ApplyFeatherAlphaMask(vizBmp, sideDst * 0.5F - 2.0F, sideDst * 0.5F)
+
+                    Dim dstX = target.X + (target.Width - sideDst) * 0.5F
+                    Dim dstY = target.Y + (target.Height - sideDst) * 0.5F
+
+                    Dim state = g.Save()
+                    Try
+                        g.SmoothingMode = SmoothingMode.AntiAlias
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic
+                        g.PixelOffsetMode = PixelOffsetMode.Half
+                        g.CompositingMode = CompositingMode.SourceOver
+                        g.DrawImage(vizBmp, dstX, dstY, sideDst, sideDst)
+                    Finally
+                        g.Restore(state)
+                    End Try
+                End Using
 
                 Return True
             End Using
@@ -626,6 +620,57 @@ Public Class PlayerMiniLayered
             g.CompositingQuality = oldComp
         End Using
     End Sub
+    Private Sub ApplyFeatherAlphaMask(bmp As Bitmap, innerRadiusPx As Single, outerRadiusPx As Single)
+        If bmp Is Nothing Then Exit Sub
+
+        Dim cx = bmp.Width * 0.5F
+        Dim cy = bmp.Height * 0.5F
+        Dim span = Math.Max(0.5F, outerRadiusPx - innerRadiusPx)
+
+        Dim rect As New Rectangle(0, 0, bmp.Width, bmp.Height)
+        Dim data = bmp.LockBits(rect, Imaging.ImageLockMode.ReadWrite, Imaging.PixelFormat.Format32bppArgb)
+
+        Try
+            Dim stride = Math.Abs(data.Stride)
+            Dim buf(stride * bmp.Height - 1) As Byte
+            System.Runtime.InteropServices.Marshal.Copy(data.Scan0, buf, 0, buf.Length)
+
+            For y = 0 To bmp.Height - 1
+                Dim dy = (y + 0.5F) - cy
+                Dim rowOffset = y * stride
+
+                For x = 0 To bmp.Width - 1
+                    Dim dx = (x + 0.5F) - cx
+                    Dim dist = CSng(Math.Sqrt(dx * dx + dy * dy))
+
+                    If dist >= outerRadiusPx Then
+                        Dim idx = rowOffset + x * 4
+                        buf(idx) = 0
+                        buf(idx + 1) = 0
+                        buf(idx + 2) = 0
+                        buf(idx + 3) = 0
+                    ElseIf dist > innerRadiusPx Then
+                        Dim t = 1.0F - ((dist - innerRadiusPx) / span)
+                        Dim idx = rowOffset + x * 4
+                        Dim a = CInt(buf(idx + 3))
+                        Dim newA = CInt(Math.Round(a * t))
+                        If newA <= 0 Then
+                            buf(idx) = 0
+                            buf(idx + 1) = 0
+                            buf(idx + 2) = 0
+                            buf(idx + 3) = 0
+                        Else
+                            buf(idx + 3) = CByte(Math.Min(255, newA))
+                        End If
+                    End If
+                Next
+            Next
+
+            System.Runtime.InteropServices.Marshal.Copy(buf, 0, data.Scan0, buf.Length)
+        Finally
+            bmp.UnlockBits(data)
+        End Try
+    End Sub
     Private Function CreateRoundedRectPath(r As RectangleF, radius As Single) As GraphicsPath
         Dim path As New GraphicsPath()
         Dim d = radius * 2.0F
@@ -664,12 +709,17 @@ Public Class PlayerMiniLayered
         Return HitZone.None
     End Function
     Private Sub CheckMove(ByRef location As Point)
-        Dim wa = My.Computer.Screen.WorkingArea
-        Dim d = PixelDiameter()
-        If location.X + d > wa.Right Then location.X = wa.Right - d
-        If location.Y + d > wa.Bottom Then location.Y = wa.Bottom - d
-        If location.X < wa.Left Then location.X = wa.Left
-        If location.Y < wa.Top Then location.Y = wa.Top
+        Dim wa = System.Windows.Forms.Screen.FromPoint(location).WorkingArea
+        Dim d = Math.Max(16, PixelDiameter())
+        Dim inset = GetCircleEdgeInsetPx()
+
+        location.X = Math.Max(wa.Left - inset, Math.Min(location.X, wa.Right - d + inset))
+        location.Y = Math.Max(wa.Top - inset, Math.Min(location.Y, wa.Bottom - d + inset))
     End Sub
+    Private Function GetCircleEdgeInsetPx() As Integer
+        Dim sizePx = Math.Max(16, PixelDiameter())
+        Dim strokePx = Math.Max(2.0F, 4.0F * GetDpiScale())
+        Return CInt(Math.Round(Math.Min(strokePx, sizePx * 0.25F)))
+    End Function
 
 End Class

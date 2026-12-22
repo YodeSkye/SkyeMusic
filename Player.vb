@@ -810,7 +810,7 @@ Public Class Player
         'ICircularVisualizerHint Implementation
         Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
             Get
-                Return 0.8F
+                Return 1.0F
             End Get
         End Property
 
@@ -999,7 +999,7 @@ Public Class Player
         'ICircularVisualizerHint Implementation
         Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
             Get
-                Return 0.8F
+                Return 1.0F
             End Get
         End Property
 
@@ -1443,7 +1443,7 @@ Public Class Player
         'ICircularVisualizerHint Implementation
         Public ReadOnly Property MiniPlayerSafeScale As Single Implements ICircularVisualizerHint.MiniPlayerSafeScale
             Get
-                Return 0.8F
+                Return 1.0F
             End Get
         End Property
 
@@ -2040,12 +2040,11 @@ Public Class Player
         End Sub
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             MyBase.OnPaint(e)
+            Dim bg = App.CurrentTheme.BackColor
+            e.Graphics.Clear(bg)
 
             ' Bail if no audio
-            If audioData Is Nothing OrElse audioData.Length = 0 Then
-                e.Graphics.Clear(App.CurrentTheme.BackColor)
-                Return
-            End If
+            If audioData Is Nothing OrElse audioData.Length = 0 Then Return
 
             ' --- MiniMode vs FullMode configuration ---
             Dim targetW As Integer
@@ -2056,7 +2055,6 @@ Public Class Player
             Dim colorIntensity As Double
 
             If Settings.VisualizerMiniMode AndAlso App.Settings.Visualizers.JuliaFractalAllowMiniMode Then
-                ' MiniMode defaults (cleaner, faster, calmer)
                 targetW = 320
                 targetH = 180
                 maxIterations = Math.Max(50, App.Settings.Visualizers.JuliaFractalMaxIterations \ 2)
@@ -2064,7 +2062,6 @@ Public Class Player
                 midInfluence = App.Settings.Visualizers.JuliaFractalMidInfluence * 0.8
                 colorIntensity = 0.7
             Else
-                ' Full mode uses user settings
                 targetW = 640
                 targetH = 360
                 maxIterations = App.Settings.Visualizers.JuliaFractalMaxIterations
@@ -2073,66 +2070,71 @@ Public Class Player
                 colorIntensity = 1.0
             End If
 
-            ' Create reduced-resolution bitmap
-            Dim bmp As New Bitmap(targetW, targetH, Imaging.PixelFormat.Format32bppArgb)
+            Using bmp As New Bitmap(targetW, targetH, Imaging.PixelFormat.Format32bppArgb)
+                Dim rect As New Rectangle(0, 0, bmp.Width, bmp.Height)
+                Dim bmpData As Imaging.BitmapData = bmp.LockBits(rect, Imaging.ImageLockMode.WriteOnly, Imaging.PixelFormat.Format32bppArgb)
 
-            ' Lock bits
-            Dim rect As New Rectangle(0, 0, bmp.Width, bmp.Height)
-            Dim bmpData As Imaging.BitmapData = bmp.LockBits(rect, Imaging.ImageLockMode.WriteOnly, bmp.PixelFormat)
+                Try
+                    Dim stride As Integer = bmpData.Stride
+                    Dim ptr As IntPtr = bmpData.Scan0
+                    Dim bytes As Integer = stride * bmp.Height
+                    Dim rgbValues(bytes - 1) As Byte
 
-            Dim stride As Integer = bmpData.Stride
-            Dim ptr As IntPtr = bmpData.Scan0
-            Dim bytes As Integer = stride * bmp.Height
-            Dim rgbValues(bytes - 1) As Byte
+                    Dim bass As Double = If(audioData.Length > 2, audioData(2), 0) * colorIntensity
+                    Dim mid As Double = If(audioData.Length > 10, audioData(10), 0) * colorIntensity
+                    Dim treble As Double = If(audioData.Length > 30, audioData(30), 0) * colorIntensity
 
-            ' Audio bands
-            Dim bass As Double = If(audioData.Length > 2, audioData(2), 0) * colorIntensity
-            Dim mid As Double = If(audioData.Length > 10, audioData(10), 0) * colorIntensity
-            Dim treble As Double = If(audioData.Length > 30, audioData(30), 0) * colorIntensity
+                    Dim cx As Double = App.Settings.Visualizers.JuliaFractalBaseCX + bass * bassInfluence
+                    Dim cy As Double = App.Settings.Visualizers.JuliaFractalBaseCY + mid * midInfluence
 
-            ' Julia constant evolves with audio
-            Dim cx As Double = App.Settings.Visualizers.JuliaFractalBaseCX + bass * bassInfluence
-            Dim cy As Double = App.Settings.Visualizers.JuliaFractalBaseCY + mid * midInfluence
+                    For py As Integer = 0 To targetH - 1
+                        Dim rowOffset As Integer = py * stride
+                        For px As Integer = 0 To targetW - 1
+                            Dim x As Double = 1.5 * (px - targetW / 2) / (0.5 * targetW)
+                            Dim y As Double = (py - targetH / 2) / (0.5 * targetH)
 
-            ' Fill pixel buffer
-            For py As Integer = 0 To targetH - 1
-                Dim rowOffset As Integer = py * stride
-                For px As Integer = 0 To targetW - 1
+                            Dim zx As Double = x
+                            Dim zy As Double = y
+                            Dim iter As Integer = 0
 
-                    Dim x As Double = 1.5 * (px - targetW / 2) / (0.5 * targetW)
-                    Dim y As Double = (py - targetH / 2) / (0.5 * targetH)
+                            While zx * zx + zy * zy < 4 AndAlso iter < maxIterations
+                                Dim tmp As Double = zx * zx - zy * zy + cx
+                                zy = 2.0 * zx * zy + cy
+                                zx = tmp
+                                iter += 1
+                            End While
 
-                    Dim zx As Double = x
-                    Dim zy As Double = y
-                    Dim iter As Integer = 0
+                            Dim idx As Integer = rowOffset + (px * 4)
 
-                    While zx * zx + zy * zy < 4 AndAlso iter < maxIterations
-                        Dim tmp As Double = zx * zx - zy * zy + cx
-                        zy = 2.0 * zx * zy + cy
-                        zx = tmp
-                        iter += 1
-                    End While
+                            If iter >= maxIterations OrElse iter = 0 Then
+                                ' Interior & non-active pixels match theme background (pink)
+                                rgbValues(idx) = bg.B
+                                rgbValues(idx + 1) = bg.G
+                                rgbValues(idx + 2) = bg.R
+                                rgbValues(idx + 3) = 255
+                            Else
+                                ' Blend fractal filaments with theme background so outside stays pink
+                                Dim t As Double = Math.Min(1.0, iter / CDbl(Math.Max(1, maxIterations)))
+                                Dim r As Double = (iter * 9 + treble * 255) Mod 255
+                                Dim gCol As Double = (iter * 7 + treble * 128) Mod 255
+                                Dim b As Double = (iter * 5 + treble * 64) Mod 255
 
-                    ' Color mapping (scaled for MiniMode)
-                    Dim r As Byte = CByte((iter * 9 + CInt(treble * 255)) Mod 255)
-                    Dim gCol As Byte = CByte((iter * 7 + CInt(treble * 128)) Mod 255)
-                    Dim b As Byte = CByte((iter * 5 + CInt(treble * 64)) Mod 255)
+                                rgbValues(idx) = CByte(bg.B * (1.0 - t) + b * t)
+                                rgbValues(idx + 1) = CByte(bg.G * (1.0 - t) + gCol * t)
+                                rgbValues(idx + 2) = CByte(bg.R * (1.0 - t) + r * t)
+                                rgbValues(idx + 3) = 255
+                            End If
+                        Next
+                    Next
 
-                    Dim idx As Integer = rowOffset + (px * 4)
-                    rgbValues(idx) = b
-                    rgbValues(idx + 1) = gCol
-                    rgbValues(idx + 2) = r
-                    rgbValues(idx + 3) = 255
-                Next
-            Next
+                    Runtime.InteropServices.Marshal.Copy(rgbValues, 0, ptr, bytes)
+                Finally
+                    bmp.UnlockBits(bmpData)
+                End Try
 
-            ' Copy buffer back
-            Runtime.InteropServices.Marshal.Copy(rgbValues, 0, ptr, bytes)
-            bmp.UnlockBits(bmpData)
-
-            ' Draw scaled to full control size
-            e.Graphics.InterpolationMode = Drawing2D.InterpolationMode.HighQualityBicubic
-            e.Graphics.DrawImage(bmp, New Rectangle(0, 0, ClientSize.Width, ClientSize.Height))
+                e.Graphics.InterpolationMode = Drawing2D.InterpolationMode.HighQualityBicubic
+                e.Graphics.DrawImage(bmp, New Rectangle(0, 0, ClientSize.Width, ClientSize.Height))
+            End Using
         End Sub
 
     End Class
@@ -2194,6 +2196,8 @@ Public Class Player
         Protected Overrides Sub OnPaint(pe As PaintEventArgs)
             MyBase.OnPaint(pe)
             Dim g = pe.Graphics
+            g.Clear(App.CurrentTheme.BackColor)
+
             Dim cx = Width / 2
             Dim cy = Height / 2
 
@@ -2606,6 +2610,7 @@ Public Class Player
         End Sub
         Protected Overrides Sub OnPaint(e As PaintEventArgs)
             MyBase.OnPaint(e)
+            e.Graphics.Clear(App.CurrentTheme.BackColor)
             e.Graphics.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
 
             ' --- MiniMode vs FullMode configuration ---
