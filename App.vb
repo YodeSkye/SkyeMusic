@@ -3397,11 +3397,11 @@ Namespace My
             tip.ShowTooltipAt(pos, it.ToolTipText)
         End Sub
         Public Function TintIcon(baseIcon As Image, color As Color) As Image
+            If baseIcon Is Nothing Then Return Nothing
             Dim bmp As New Bitmap(baseIcon.Width, baseIcon.Height)
 
             Using g = Graphics.FromImage(bmp)
                 g.Clear(Color.Transparent)
-
                 Dim cm As New Imaging.ColorMatrix(New Single()() {
                     New Single() {0, 0, 0, 0, 0},
                     New Single() {0, 0, 0, 0, 0},
@@ -3409,20 +3409,16 @@ Namespace My
                     New Single() {0, 0, 0, 1, 0},
                     New Single() {color.R / 255.0F, color.G / 255.0F, color.B / 255.0F, 0, 1}
                 })
-
-                Dim ia As New Imaging.ImageAttributes()
-                ia.SetColorMatrix(cm)
-
-                g.DrawImage(baseIcon,
-                    New Rectangle(0, 0, baseIcon.Width, baseIcon.Height),
-                    0, 0, baseIcon.Width, baseIcon.Height,
-                    GraphicsUnit.Pixel,
-                    ia)
+                Using ia As New Imaging.ImageAttributes()
+                    ia.SetColorMatrix(cm)
+                    g.DrawImage(baseIcon, New Rectangle(0, 0, baseIcon.Width, baseIcon.Height), 0, 0, baseIcon.Width, baseIcon.Height, GraphicsUnit.Pixel, ia)
+                End Using
             End Using
 
             Return bmp
         End Function
         Friend Function ResizeImage(src As Image, size As Integer) As Image
+            If src Is Nothing Then Return Nothing
             Dim bmp As New Bitmap(size, size)
             bmp.SetResolution(src.HorizontalResolution, src.VerticalResolution)
             Using g = Graphics.FromImage(bmp)

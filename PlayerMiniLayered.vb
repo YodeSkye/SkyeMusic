@@ -1,6 +1,7 @@
 ﻿Imports System.Drawing.Drawing2D
 Imports System.Drawing.Imaging
 Imports System.Runtime.InteropServices
+Imports Syncfusion.Windows.Forms.Tools.XPMenus
 
 Public Class PlayerMiniLayered
     Inherits Form
@@ -22,6 +23,11 @@ Public Class PlayerMiniLayered
     Private _dragging As Boolean = False
     Private _dragOffset As Point
     Private _isPlaying As Boolean = False
+    Private ImagePlay As Image
+    Private ImagePause As Image
+    Private ImageStop As Image
+    Private ImagePrevious As Image
+    Private ImageNext As Image
     Private ReadOnly _suppressLocationSave As Boolean = False
     Private ReadOnly _artLock As New Object()
     Private ReadOnly _renderTimer As New Timer With {.Interval = 16} ' ~60 FPS for arc/visualizer
@@ -68,6 +74,7 @@ Public Class PlayerMiniLayered
         AddHandler _renderTimer.Tick, AddressOf OnRenderTimerTick
 
         SetPlayState()
+        SetButtonIcons()
         RenderLayeredFrame()
 
         _topmostTimer.Start()
@@ -553,7 +560,16 @@ Public Class PlayerMiniLayered
         ' Wire to your player duration/position safely (avoid divide-by-zero)
         Return 0.0F
     End Function
+    Private Sub SetButtonIcons()
+        ImagePlay = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerPlay, CurrentTheme.ButtonTextColor), 16)
+        ImagePause = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerPause, CurrentTheme.ButtonTextColor), 16)
+        ImageStop = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerStop, CurrentTheme.ButtonTextColor), 16)
+        ImagePrevious = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerPrevious, CurrentTheme.ButtonTextColor), 16)
+        ImageNext = App.ResizeImage(App.TintIcon(My.Resources.ImageMiniPlayerNext, CurrentTheme.ButtonTextColor), 16)
+    End Sub
+
     Friend Sub SetColors()
+        SetButtonIcons()
         RenderLayeredFrame()
     End Sub
 
