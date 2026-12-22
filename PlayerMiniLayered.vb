@@ -1,7 +1,6 @@
 ﻿Imports System.Drawing.Drawing2D
 Imports System.Drawing.Imaging
 Imports System.Runtime.InteropServices
-Imports Syncfusion.Windows.Forms.Tools.XPMenus
 
 Public Class PlayerMiniLayered
     Inherits Form
@@ -15,6 +14,12 @@ Public Class PlayerMiniLayered
         StopPlayback
         NextTrack
     End Enum
+    Private Structure OverlayLayout
+        Public PillRect As RectangleF
+        Public ButtonRowRect As RectangleF
+        Public MarqueeRect As RectangleF
+        Public SlotWidth As Single
+    End Structure
     Private ReadOnly _diameterDip As Single = 150.0F
     Private _albumArt As Image
     Private _currentTitle As String = ""
@@ -388,8 +393,10 @@ Public Class PlayerMiniLayered
         Dim h = Math.Max(1, CInt(Math.Floor(bounds.Height)))
         If w <= 4 OrElse h <= 4 Then Exit Sub
 
-        Using font As New Font(App.CurrentTheme.BaseFont.FontFamily, Math.Max(10.0F, 10.0F * scale), FontStyle.Regular)
-            Dim textSize = TextRenderer.MeasureText(title, font)
+        Dim flags = TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine
+
+        Using font As New Font(App.CurrentTheme.BaseFont.FontFamily, Math.Max(12.0F, 12.0F * scale), FontStyle.Regular)
+            Dim textSize = TextRenderer.MeasureText(title, font, New Size(Integer.MaxValue, Integer.MaxValue), flags)
             Dim now = Environment.TickCount64
             Dim dtSec = Math.Min(0.1F, Math.Max(0.0F, (now - _lastMarqueeTick) / 1000.0F))
             If Not _dragging Then _lastMarqueeTick = now
@@ -397,32 +404,50 @@ Public Class PlayerMiniLayered
             Using strip As New Bitmap(w, h, PixelFormat.Format32bppArgb)
                 Using sg = Graphics.FromImage(strip)
                     sg.Clear(Color.Transparent)
+                    sg.TextRenderingHint = Drawing.Text.TextRenderingHint.AntiAliasGridFit
+                    sg.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
+
                     Dim fg = App.CurrentTheme.ButtonTextColor
+                    Dim yOffset = CInt(Math.Round(-4.0F * scale))
 
-                    If textSize.Width <= w Then
-                        _marqueeOffsetPx = 0.0F
-                        TextRenderer.DrawText(sg, title, font, New Rectangle(0, 0, w, h), fg,
-                            TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter Or TextFormatFlags.SingleLine Or TextFormatFlags.NoPadding)
-                    Else
-                        Dim speedPx = 22.0F * scale
-                        Dim gapPx = 24.0F * scale
-                        Dim cycleW = Math.Max(1.0F, textSize.Width + gapPx)
-                        If Not _dragging Then
-                            _marqueeOffsetPx = (_marqueeOffsetPx + speedPx * dtSec) Mod cycleW
+                    Using brush As New SolidBrush(fg)
+                        If textSize.Width <= w Then
+                            _marqueeOffsetPx = 0.0F
+                            Using sf As New StringFormat(StringFormatFlags.NoWrap)
+                                sf.Alignment = StringAlignment.Center
+                                sf.LineAlignment = StringAlignment.Center
+                                sg.DrawString(title, font, brush, New RectangleF(0, yOffset, w, h), sf)
+                            End Using
+                        Else
+                            Dim speedPx = 22.0F * scale
+                            Dim gapPx = 24.0F * scale
+                            Dim cycleW = Math.Max(1.0F, textSize.Width + gapPx)
+                            If Not _dragging Then
+                                _marqueeOffsetPx = (_marqueeOffsetPx + speedPx * dtSec) Mod cycleW
+                            End If
+
+                            Dim y = (h - textSize.Height) \ 2 + yOffset
+                            Dim x1 = -_marqueeOffsetPx
+                            sg.DrawString(title, font, brush, x1, y)
+
+                            Dim x2 = x1 + cycleW
+                            If x2 < w Then
+                                sg.DrawString(title, font, brush, x2, y)
+                            End If
                         End If
-
-                        Dim y = (h - textSize.Height) \ 2
-                        Dim x1 = CInt(Math.Floor(-_marqueeOffsetPx))
-                        TextRenderer.DrawText(sg, title, font, New Point(x1, y), fg, TextFormatFlags.NoPadding)
-
-                        Dim x2 = x1 + CInt(Math.Round(cycleW))
-                        If x2 < w Then
-                            TextRenderer.DrawText(sg, title, font, New Point(x2, y), fg, TextFormatFlags.NoPadding)
-                        End If
-                    End If
+                    End Using
                 End Using
 
-                g.DrawImage(strip, bounds.X, bounds.Y, w, h)
+                Dim prevInterp = g.InterpolationMode
+                Dim prevComp = g.CompositingQuality
+                Try
+                    g.InterpolationMode = Drawing2D.InterpolationMode.NearestNeighbor
+                    g.CompositingQuality = Drawing2D.CompositingQuality.HighQuality
+                    g.DrawImage(strip, bounds.X, bounds.Y, w, h)
+                Finally
+                    g.InterpolationMode = prevInterp
+                    g.CompositingQuality = prevComp
+                End Try
             End Using
         End Using
     End Sub
@@ -860,14 +885,6 @@ Public Class PlayerMiniLayered
 
         Return HitZone.Body
     End Function
-
-
-    Private Structure OverlayLayout
-        Public PillRect As RectangleF
-        Public ButtonRowRect As RectangleF
-        Public MarqueeRect As RectangleF
-        Public SlotWidth As Single
-    End Structure
     Private Function GetOverlayLayout(sizePx As Integer, scale As Single) As OverlayLayout
         Dim pillW = sizePx * 0.76F
         Dim pillH = 44.0F * scale
@@ -890,8 +907,6 @@ Public Class PlayerMiniLayered
             .SlotWidth = pillW / 4.0F
         }
     End Function
-
-
     Private Sub SetButtonIcons()
         DisposeButtonIcons()
         Dim tint = App.CurrentTheme.ButtonTextColor
