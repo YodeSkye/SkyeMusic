@@ -28,6 +28,11 @@ Public Class PlayerMiniLayered
     Private _showingArt As Boolean = False
     Private _marqueeOffsetPx As Single = 0.0F
     Private _lastMarqueeTick As Long = Environment.TickCount64
+    Private _posSec As Integer
+    Private _durSec As Integer
+    Private _isStream As Boolean
+    Private _lastTopText As String = String.Empty
+    Private _lastBottomText As String = String.Empty
     Private _hoverZone As HitZone = HitZone.None
     Private _dragging As Boolean = False
     Private _dragOffset As Point
@@ -68,7 +73,7 @@ Public Class PlayerMiniLayered
         End If
 
         AddHandler App.FrmPlayer.TitleChanged, AddressOf OnTitleChanged
-        AddHandler App.FrmPlayer.PositionChanged, AddressOf OnPlayerProgressTick
+        AddHandler App.FrmPlayer.PositionChanged, AddressOf OnPlayerPositionChanged
 
         If App.FrmPlayer.MiniPlayerVisualizer Is Nothing Then
             Dim vType = App.FrmPlayer.VisualizerHost.GetTypeFromName(App.Settings.Visualizer)
@@ -96,7 +101,7 @@ Public Class PlayerMiniLayered
         _renderTimer.Stop()
         _topmostTimer.Stop()
         RemoveHandler App.FrmPlayer.TitleChanged, AddressOf OnTitleChanged
-        RemoveHandler App.FrmPlayer.PositionChanged, AddressOf OnPlayerProgressTick
+        RemoveHandler App.FrmPlayer.PositionChanged, AddressOf OnPlayerPositionChanged
         App.FrmPlayer.MiniPlayerVisualizer = Nothing
         DisposeButtonIcons()
         SyncLock _artLock
@@ -251,6 +256,29 @@ Public Class PlayerMiniLayered
         _marqueeOffsetPx = 0.0F
         RenderLayeredFrame()
     End Sub
+    Private Sub OnPlayerPositionChanged(posSec As Integer, durSec As Integer, isStream As Boolean)
+        If Me.IsDisposed OrElse Not Me.IsHandleCreated Then Return
+        If Me.InvokeRequired Then
+            Me.BeginInvoke(Sub() OnPlayerPositionChanged(posSec, durSec, isStream))
+            Return
+        End If
+
+        _posSec = Math.Max(0, posSec)
+        _durSec = Math.Max(0, durSec)
+        _isStream = isStream
+
+        Dim topText = BuildTopTimeText()
+        Dim bottomText = BuildBottomDurationText()
+
+        If String.Equals(topText, _lastTopText, StringComparison.Ordinal) AndAlso
+       String.Equals(bottomText, _lastBottomText, StringComparison.Ordinal) Then
+            Return
+        End If
+
+        _lastTopText = topText
+        _lastBottomText = bottomText
+        RenderLayeredFrame()
+    End Sub
     Private Sub EnforceTopMost(sender As Object, e As EventArgs)
         If IsDisposed OrElse Not IsHandleCreated Then Exit Sub
         Skye.WinAPI.SetWindowPos(
@@ -320,9 +348,10 @@ Public Class PlayerMiniLayered
                     ' 2. Subtle circular outer border
                     DrawOuterBevelFrame(g, sizePx, GetDpiScale())
 
-                    ' 3. Top transport bar & bottom marquee pill
+                    ' 3. Overlay pill with playback controls and title marquee and time pills
                     Dim scale = GetDpiScale()
                     DrawOverlayPill(g, sizePx, scale)
+                    DrawTimePills(g, sizePx, scale)
 
                 End Using
 
@@ -447,6 +476,83 @@ Public Class PlayerMiniLayered
                     g.InterpolationMode = Drawing2D.InterpolationMode.NearestNeighbor
                     g.CompositingQuality = Drawing2D.CompositingQuality.HighQuality
                     g.DrawImage(strip, bounds.X, bounds.Y, w, h)
+                Finally
+                    g.InterpolationMode = prevInterp
+                    g.CompositingQuality = prevComp
+                End Try
+            End Using
+        End Using
+    End Sub
+    Private Sub DrawTimePills(g As Graphics, sizePx As Integer, scale As Single)
+        If _hoverZone = HitZone.None AndAlso Not _dragging Then Exit Sub
+
+        Dim maxW = sizePx * 0.56F
+        Dim topY = sizePx * 0.23F
+        Dim bottomY = sizePx * 0.77F
+
+        If Not String.IsNullOrEmpty(_lastTopText) Then
+            DrawTimePill(g, _lastTopText, topY, maxW, scale)
+        End If
+
+        If Not String.IsNullOrEmpty(_lastBottomText) Then
+            DrawTimePill(g, _lastBottomText, bottomY, maxW, scale)
+        End If
+    End Sub
+    Private Sub DrawTimePill(g As Graphics, text As String, centerY As Single, maxWidth As Single, scale As Single)
+        If String.IsNullOrWhiteSpace(text) Then Exit Sub
+
+        Dim pillH = Math.Max(16.0F, 18.0F * scale)
+        Using font As New Font(App.CurrentTheme.BaseFont.FontFamily, Math.Max(10, 10.0F * scale), FontStyle.Regular)
+            Dim measured = TextRenderer.MeasureText(text, font, New Size(Integer.MaxValue, Integer.MaxValue), TextFormatFlags.NoPadding)
+            Dim padX = 8.0F * scale
+            Dim pillW = Math.Min(maxWidth, Math.Max(36.0F * scale, measured.Width + padX * 2.0F))
+            Dim sizePx = PixelDiameter()
+            Dim rect As New RectangleF((sizePx - pillW) * 0.5F, centerY - pillH * 0.5F, pillW, pillH)
+            Dim radius = pillH * 0.5F
+
+            Using path = CreateRoundedRectPath(rect, radius)
+                Using fillBrush As New SolidBrush(Color.FromArgb(205, App.CurrentTheme.BackColor))
+                    g.FillPath(fillBrush, path)
+                End Using
+
+                Dim baseCol = App.CurrentTheme.BackColor
+                Dim luminance = (0.299F * baseCol.R + 0.587F * baseCol.G + 0.114F * baseCol.B) / 255.0F
+                Dim edgeCol = If(luminance < 0.5F,
+                             ControlPaint.Light(baseCol, 0.45F),
+                             ControlPaint.Dark(baseCol, 0.45F))
+
+                Using borderPen As New Pen(Color.FromArgb(210, edgeCol), Math.Max(1.25F, 1.25F * scale))
+                    borderPen.Alignment = PenAlignment.Inset
+                    g.DrawPath(borderPen, path)
+                End Using
+            End Using
+
+            ' Render glyph text onto an isolated ARGB scratch bitmap like DrawClippedMarquee
+            Dim textW = Math.Max(1, CInt(Math.Ceiling(rect.Width - 4.0F * scale)))
+            Dim textH = Math.Max(1, CInt(Math.Ceiling(rect.Height)))
+
+            Using textBmp As New Bitmap(textW, textH, PixelFormat.Format32bppArgb)
+                Using tg = Graphics.FromImage(textBmp)
+                    tg.Clear(Color.Transparent)
+                    tg.TextRenderingHint = Drawing.Text.TextRenderingHint.AntiAliasGridFit
+                    tg.SmoothingMode = SmoothingMode.AntiAlias
+
+                    Dim yNudge = 1.0F * scale ' try 1.5F..3.0F if your font has tall ascenders
+                    Using brush As New SolidBrush(App.CurrentTheme.TextColor)
+                        Using sf As New StringFormat(StringFormatFlags.NoWrap)
+                            sf.Alignment = StringAlignment.Center
+                            sf.LineAlignment = StringAlignment.Center
+                            tg.DrawString(text, font, brush, New RectangleF(0, yNudge, textW, textH), sf)
+                        End Using
+                    End Using
+                End Using
+
+                Dim prevInterp = g.InterpolationMode
+                Dim prevComp = g.CompositingQuality
+                Try
+                    g.InterpolationMode = InterpolationMode.NearestNeighbor
+                    g.CompositingQuality = CompositingQuality.HighQuality
+                    g.DrawImage(textBmp, rect.X + (rect.Width - textW) * 0.5F, rect.Y, textW, textH)
                 Finally
                     g.InterpolationMode = prevInterp
                     g.CompositingQuality = prevComp
@@ -753,9 +859,6 @@ Public Class PlayerMiniLayered
         ' Wire to your player duration/position safely (avoid divide-by-zero)
         Return 0.0F
     End Function
-    Private Sub OnPlayerProgressTick(position As Integer, duration As Integer, isStream As Boolean)
-
-    End Sub
     Friend Sub SetColors()
         SetButtonIcons()
         RenderLayeredFrame()
@@ -946,6 +1049,30 @@ Public Class PlayerMiniLayered
             .MarqueeRect = marqueeRect,
             .SlotWidth = pillW / 4.0F
         }
+    End Function
+    Private Function BuildTopTimeText() As String
+        If App.Settings.PlayerPositionShowElapsed Then
+            Return FormatSeconds(_posSec)
+        End If
+
+        If _isStream AndAlso _durSec <= 0 Then
+            Return "00:00"
+        End If
+
+        Dim remSec = Math.Max(0, _durSec - _posSec)
+        Return "-" & FormatSeconds(remSec)
+    End Function
+    Private Function BuildBottomDurationText() As String
+        If _durSec <= 0 Then Return String.Empty
+        Return FormatSeconds(_durSec)
+    End Function
+    Private Function FormatSeconds(totalSec As Integer) As String
+        Dim clamped = Math.Max(0, totalSec)
+        Dim ts = TimeSpan.FromSeconds(clamped)
+        If ts.TotalHours >= 1 Then
+            Return $"{CInt(Math.Floor(ts.TotalHours))}:{ts.Minutes:D2}:{ts.Seconds:D2}"
+        End If
+        Return $"{ts.Minutes:D2}:{ts.Seconds:D2}"
     End Function
     Private Sub SetButtonIcons()
         DisposeButtonIcons()
