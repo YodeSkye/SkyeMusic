@@ -462,9 +462,9 @@ Public Class PlayerMiniLayered
             Dim outerRect As New RectangleF(inset, inset, sizePx - inset * 2.0F, sizePx - inset * 2.0F)
 
             ' 1. Outer dark lip / drop-edge for depth
-            Using outerPen As New Pen(Color.FromArgb(145, 0, 0, 0), Math.Max(1.5F, 2.0F * scale))
-                g.DrawEllipse(outerPen, outerRect)
-            End Using
+            'Using outerPen As New Pen(Color.FromArgb(145, 0, 0, 0), Math.Max(1.5F, 2.0F * scale))
+            '    g.DrawEllipse(outerPen, outerRect)
+            'End Using
 
             ' 2. Directional metallic/theme bevel ring (top-left light -> bottom-right shadow)
             Dim bevelRect = RectangleF.Inflate(outerRect, -rimWidth * 0.45F, -rimWidth * 0.45F)
@@ -484,10 +484,10 @@ Public Class PlayerMiniLayered
             End Using
 
             ' 3. Crisp top-left specular highlight arc (glass/metal catchlight)
-            Dim specRect = RectangleF.Inflate(outerRect, -1.5F * scale, -1.5F * scale)
-            Using specPen As New Pen(Color.FromArgb(150, Color.White), Math.Max(1.0F, 1.4F * scale))
-                g.DrawArc(specPen, specRect, 195.0F, 130.0F)
-            End Using
+            'Dim specRect = RectangleF.Inflate(outerRect, -1.5F * scale, -1.5F * scale)
+            'Using specPen As New Pen(Color.FromArgb(150, Color.White), Math.Max(1.0F, 1.0F * scale))
+            '    g.DrawArc(specPen, specRect, 195.0F, 130.0F)
+            'End Using
 
         Finally
             g.SmoothingMode = prevSmooth
