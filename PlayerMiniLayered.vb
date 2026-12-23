@@ -68,6 +68,7 @@ Public Class PlayerMiniLayered
         End If
 
         AddHandler App.FrmPlayer.TitleChanged, AddressOf OnTitleChanged
+        AddHandler App.FrmPlayer.PositionChanged, AddressOf OnPlayerProgressTick
 
         If App.FrmPlayer.MiniPlayerVisualizer Is Nothing Then
             Dim vType = App.FrmPlayer.VisualizerHost.GetTypeFromName(App.Settings.Visualizer)
@@ -95,6 +96,7 @@ Public Class PlayerMiniLayered
         _renderTimer.Stop()
         _topmostTimer.Stop()
         RemoveHandler App.FrmPlayer.TitleChanged, AddressOf OnTitleChanged
+        RemoveHandler App.FrmPlayer.PositionChanged, AddressOf OnPlayerProgressTick
         App.FrmPlayer.MiniPlayerVisualizer = Nothing
         DisposeButtonIcons()
         SyncLock _artLock
@@ -751,6 +753,9 @@ Public Class PlayerMiniLayered
         ' Wire to your player duration/position safely (avoid divide-by-zero)
         Return 0.0F
     End Function
+    Private Sub OnPlayerProgressTick(position As Integer, duration As Integer, isStream As Boolean)
+
+    End Sub
     Friend Sub SetColors()
         SetButtonIcons()
         RenderLayeredFrame()
@@ -779,13 +784,6 @@ Public Class PlayerMiniLayered
     End Function
     Private Function PixelDiameter() As Integer
         Return Math.Max(64, CInt(Math.Round(_diameterDip * GetDpiScale())))
-    End Function
-    Private Function GetTransportBarRect(sizePx As Integer, scale As Single) As RectangleF
-        Dim barH = 26.0F * scale
-        Dim barW = sizePx * 0.64F
-        Dim barX = (sizePx - barW) * 0.5F
-        Dim barY = 12.0F * scale
-        Return New RectangleF(barX, barY, barW, barH)
     End Function
     Private Function CloneAlbumArtSnapshot() As Image
         SyncLock _artLock

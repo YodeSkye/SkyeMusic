@@ -61,6 +61,7 @@ Public Class Player
     ' Events
     Friend Event TitleChanged(newTitle As String)
     Friend Event PlaylistChanged()
+    Friend Event PositionChanged(position As Integer, duration As Integer, isStream As Boolean)
 
     ' Properties
     ''' <summary>
@@ -4305,7 +4306,6 @@ Public Class Player
             newposition = TrackBarPosition.Maximum
         End If
         TrackBarPosition.Value = Convert.ToInt32(newposition)
-        'Debug.Print((TrackBarPosition.Value / TrackBarScale).ToString)
         _player.Position = TrackBarPosition.Value / TrackBarScale
         TogglePlay()
         LVPlaylist.Focus()
@@ -6185,9 +6185,11 @@ Public Class Player
                 End If
             End If
             If Not CurrentMediaType = App.MediaSourceTypes.Stream Then TrackBarPosition.Value = CInt(_player.Position * TrackBarScale)
+            RaiseEvent PositionChanged(CInt(Math.Round(_player.Position)), CInt(Math.Round(_player.Duration)), CurrentMediaType = App.MediaSourceTypes.Stream)
         Catch
             TrackBarPosition.Value = 0
             LblPosition.Text = "00:00"
+            RaiseEvent PositionChanged(0, 0, CurrentMediaType = App.MediaSourceTypes.Stream)
         End Try
     End Sub
     Friend Sub UpdatePosition(ByVal forward As Boolean, Optional ByVal seconds As Byte = 20)
