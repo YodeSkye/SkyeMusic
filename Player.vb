@@ -565,6 +565,13 @@ Public Class Player
         Public Sub Register(v As IVisualizer)
             visualizers(v.Name) = v
         End Sub
+        Public Function CheckName(name As String) As String
+            If visualizers.ContainsKey(name) Then
+                Return name
+            Else
+                Return visualizers("Rainbow Bar").Name
+            End If
+        End Function
         Public Sub Activate(name As String)
             If visualizers.ContainsKey(name) Then
                 LoadVisualizer(visualizers(name))
@@ -2936,6 +2943,7 @@ Public Class Player
         VisualizerHost.Register(New VisualizerStarField)
         VisualizerHost.Register(New VisualizerParticleNebula)
         VisualizerHost.SetVisualizersMenu()
+        App.Settings.Visualizer = VisualizerHost.CheckName(App.Settings.Visualizer)
         VisualizerEngine = New VisualizerAudioEngine(VisualizerHost)
 
         App.SetNIApp()
@@ -6323,7 +6331,6 @@ Public Class Player
 
                 RTBLyrics.SetAlignment(HorizontalAlignment.Center)
                 RTBLyrics.Visible = True
-
             Case DisplayMode.AlbumArt
                 Try
                     If AlbumArtIndex > tlfile.Tag.Pictures.Count - 1 Then AlbumArtIndex = 0
@@ -6364,13 +6371,11 @@ Public Class Player
                 VideoSetSize()
                 VLCViewer.Visible = True
                 App.FrmMiniPlayer?.SetAlbumArt(Nothing)
-
             Case DisplayMode.Visualizer
                 VisualizerHost.Activate(App.Settings.Visualizer)
                 VisualizerEngine?.Start()
                 PanelVisualizer.Visible = True
                 PanelVisualizer.BringToFront()
-
             Case DisplayMode.None
                 ' Everything stays hidden
         End Select

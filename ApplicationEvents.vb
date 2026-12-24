@@ -1,6 +1,4 @@
-﻿Imports Microsoft.VisualBasic.ApplicationServices
-
-Namespace My
+﻿Namespace My
 
     Partial Friend Class MyApplication
 

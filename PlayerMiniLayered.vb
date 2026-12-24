@@ -277,7 +277,6 @@ Public Class PlayerMiniLayered
 
         _lastTopText = topText
         _lastBottomText = bottomText
-        RenderLayeredFrame()
     End Sub
     Private Sub EnforceTopMost(sender As Object, e As EventArgs)
         If IsDisposed OrElse Not IsHandleCreated Then Exit Sub
@@ -427,7 +426,7 @@ Public Class PlayerMiniLayered
 
         Dim flags = TextFormatFlags.NoPadding Or TextFormatFlags.SingleLine
 
-        Using font As New Font(App.CurrentTheme.BaseFont.FontFamily, Math.Max(12.0F, 12.0F * scale), FontStyle.Regular)
+        Using font As New Font(App.CurrentTheme.BaseFont.FontFamily, Math.Max(12.0F, 12.0F * scale), FontStyle.Bold)
             Dim textSize = TextRenderer.MeasureText(title, font, New Size(Integer.MaxValue, Integer.MaxValue), flags)
             Dim now = Environment.TickCount64
             Dim dtSec = Math.Min(0.1F, Math.Max(0.0F, (now - _lastMarqueeTick) / 1000.0F))

@@ -1,5 +1,4 @@
-﻿
-Imports System.ComponentModel
+﻿Imports System.ComponentModel
 Imports System.Data.SQLite
 Imports System.Drawing.Drawing2D
 Imports System.Drawing.Imaging
@@ -1480,13 +1479,6 @@ Namespace My
                     End If
                     Dim json As String = Skye.Common.RegistryHelper.GetString("PlaylistColumns", "")
                     App.Settings.PlaylistColumns = ListViewColumnInfo.FromJson(json)
-                    'Settings.PlaylistSortColumn = Skye.Common.RegistryHelper.GetInt("PlaylistSortColumn", -1)
-                    'Dim sortOrderString As String = Skye.Common.RegistryHelper.GetString("PlaylistSortOrder", "None")
-                    'Try
-                    '    Settings.PlaylistSortOrder = CType([Enum].Parse(GetType(SortOrder), sortOrderString), SortOrder)
-                    'Catch
-                    '    Settings.PlaylistSortOrder = SortOrder.None
-                    'End Try
                     json = Skye.Common.RegistryHelper.GetString("LibraryColumns", "")
                     App.Settings.LibraryColumns = ListViewColumnInfo.FromJson(json)
                     Settings.LibrarySortColumn = Skye.Common.RegistryHelper.GetInt("LibrarySortColumn", -1)
@@ -1554,7 +1546,7 @@ Namespace My
                     HotKeyVoicePushToTalk = New HotKey(4, "Global Voice Command Push-To-Talk", hotKey, hotKeyCode, hotKeyMod)
 
                     ' Visualizer Settings
-                    Visualizer = RegKey.GetValue("Visualizer", "Rainbow Bar").ToString
+                    Visualizer = RegKey.GetValue("Visualizer", "Rainbow Bar").ToString ' Verified in Player.Load()
                     RegSubKey = RegKey.CreateSubKey("Visualizers")
                     Select Case RegSubKey.GetValue("RainbowBarAllowMiniMode", "True").ToString
                         Case "False", "0" : Visualizers.RainbowBarAllowMiniMode = False
