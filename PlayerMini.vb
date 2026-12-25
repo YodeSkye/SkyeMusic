@@ -1110,9 +1110,37 @@ Public Class PlayerMini
     Private Sub CheckMove(ByRef location As Point)
         Dim wa = System.Windows.Forms.Screen.FromPoint(location).WorkingArea
         Dim d = Math.Max(16, PixelDiameter())
+        Dim snapPx = Math.Max(4, CInt(Math.Round(8.0F * GetDpiScale())))
+        Dim nudgePx = CInt(Math.Round(1.0F * GetDpiScale())) ' or 0 if you don't actually want bleed
+        Dim maxX = wa.Right - d
+        Dim maxY = wa.Bottom - d
+        Dim x = location.X
+        Dim y = location.Y
 
-        location.X = Math.Max(wa.Left, Math.Min(location.X, wa.Right - d))
-        location.Y = Math.Max(wa.Top, Math.Min(location.Y, wa.Bottom - d))
+        ' Snap to left/right working-area edges when within threshold
+        If Math.Abs(x - wa.Left) <= snapPx Then
+            x = wa.Left
+        ElseIf Math.Abs(maxX - x) <= snapPx Then
+            x = maxX
+        End If
+
+        ' Snap to top/bottom working-area edges when within threshold
+        If Math.Abs(y - wa.Top) <= snapPx Then
+            y = wa.Top
+        ElseIf Math.Abs(maxY - y) <= snapPx Then
+            y = maxY
+        End If
+
+        ' Final clamp so multi-monitor transitions stay inside bounds
+        location.X = Math.Max(wa.Left, Math.Min(x, maxX))
+        location.Y = Math.Max(wa.Top, Math.Min(y, maxY))
+
+        ' Nudge to edge
+        If location.X = wa.Left Then location.X -= nudgePx
+        If location.X = wa.Right - d Then location.X += nudgePx
+        If location.Y = wa.Top Then location.Y -= nudgePx
+        If location.Y = wa.Bottom - d Then location.Y += nudgePx
+
     End Sub
     Private Function GetCircleEdgeInsetPx() As Integer
         Dim sizePx = Math.Max(16, PixelDiameter())
