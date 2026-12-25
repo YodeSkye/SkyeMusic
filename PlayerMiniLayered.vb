@@ -13,6 +13,7 @@ Public Class PlayerMiniLayered
         PlayPause
         StopPlayback
         NextTrack
+        ToggleTimeMode
     End Enum
     Private Structure OverlayLayout
         Public PillRect As RectangleF
@@ -34,6 +35,7 @@ Public Class PlayerMiniLayered
     Private _lastTopText As String = String.Empty
     Private _lastBottomText As String = String.Empty
     Private _hoverZone As HitZone = HitZone.None
+    Private _topPillRect As RectangleF = RectangleF.Empty
     Private _dragging As Boolean = False
     Private _dragOffset As Point
     Private ImagePlay As Image
@@ -211,6 +213,9 @@ Public Class PlayerMiniLayered
                 Case HitZone.NextTrack
                     App.FrmPlayer.PlayNext()
                     SetPlayState()
+                Case HitZone.ToggleTimeMode
+                    App.Settings.PlayerPositionShowElapsed = Not App.Settings.PlayerPositionShowElapsed
+                    _lastTopText = BuildTopTimeText()
                 Case HitZone.Body
                     _dragging = True
                     Me.Capture = True
@@ -483,6 +488,8 @@ Public Class PlayerMiniLayered
         End Using
     End Sub
     Private Sub DrawTimePills(g As Graphics, sizePx As Integer, scale As Single)
+        _topPillRect = RectangleF.Empty
+
         If _hoverZone = HitZone.None AndAlso Not _dragging Then Exit Sub
 
         Dim maxW = sizePx * 0.56F
@@ -490,15 +497,15 @@ Public Class PlayerMiniLayered
         Dim bottomY = sizePx * 0.77F
 
         If Not String.IsNullOrEmpty(_lastTopText) Then
-            DrawTimePill(g, _lastTopText, topY, maxW, scale)
+            _topPillRect = DrawTimePill(g, _lastTopText, topY, maxW, scale, isTopPill:=True)
         End If
 
         If Not String.IsNullOrEmpty(_lastBottomText) Then
-            DrawTimePill(g, _lastBottomText, bottomY, maxW, scale)
+            DrawTimePill(g, _lastBottomText, bottomY, maxW, scale, isTopPill:=False)
         End If
     End Sub
-    Private Sub DrawTimePill(g As Graphics, text As String, centerY As Single, maxWidth As Single, scale As Single)
-        If String.IsNullOrWhiteSpace(text) Then Exit Sub
+    Private Function DrawTimePill(g As Graphics, text As String, centerY As Single, maxWidth As Single, scale As Single, isTopPill As Boolean) As RectangleF
+        If String.IsNullOrWhiteSpace(text) Then Return RectangleF.Empty
 
         Dim pillH = Math.Max(16.0F, 18.0F * scale)
         Using font As New Font(App.CurrentTheme.BaseFont.FontFamily, Math.Max(10, 10.0F * scale), FontStyle.Regular)
@@ -510,7 +517,8 @@ Public Class PlayerMiniLayered
             Dim radius = pillH * 0.5F
 
             Using path = CreateRoundedRectPath(rect, radius)
-                Using fillBrush As New SolidBrush(Color.FromArgb(205, App.CurrentTheme.BackColor))
+                Dim fillAlpha = If(isTopPill AndAlso _hoverZone = HitZone.ToggleTimeMode, 235, 205)
+                Using fillBrush As New SolidBrush(Color.FromArgb(fillAlpha, App.CurrentTheme.BackColor))
                     g.FillPath(fillBrush, path)
                 End Using
 
@@ -525,7 +533,6 @@ Public Class PlayerMiniLayered
                     g.DrawPath(borderPen, path)
                 End Using
             End Using
-
             ' Render glyph text onto an isolated ARGB scratch bitmap like DrawClippedMarquee
             Dim textW = Math.Max(1, CInt(Math.Ceiling(rect.Width - 4.0F * scale)))
             Dim textH = Math.Max(1, CInt(Math.Ceiling(rect.Height)))
@@ -557,8 +564,9 @@ Public Class PlayerMiniLayered
                     g.CompositingQuality = prevComp
                 End Try
             End Using
+            Return rect
         End Using
-    End Sub
+    End Function
     Private Sub DrawOuterBevelFrame(g As Graphics, sizePx As Integer, scale As Single)
         Dim prevSmooth = g.SmoothingMode
         g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
@@ -1014,6 +1022,11 @@ Public Class PlayerMiniLayered
         Dim dy = pt.Y - r
         If (dx * dx + dy * dy) > (r * r) Then Return HitZone.None
 
+        Dim overlayVisible = (_hoverZone <> HitZone.None OrElse _dragging)
+        If overlayVisible AndAlso Not _topPillRect.IsEmpty AndAlso _topPillRect.Contains(pt.X, pt.Y) Then
+            Return HitZone.ToggleTimeMode
+        End If
+
         Dim layout = GetOverlayLayout(sizePx, scale)
         If layout.ButtonRowRect.Contains(pt.X, pt.Y) Then
             Dim slot = Math.Max(0, Math.Min(3, CInt(Math.Floor((pt.X - layout.ButtonRowRect.X) / layout.SlotWidth))))
@@ -1097,10 +1110,9 @@ Public Class PlayerMiniLayered
     Private Sub CheckMove(ByRef location As Point)
         Dim wa = System.Windows.Forms.Screen.FromPoint(location).WorkingArea
         Dim d = Math.Max(16, PixelDiameter())
-        Dim inset = GetCircleEdgeInsetPx()
 
-        location.X = Math.Max(wa.Left - inset, Math.Min(location.X, wa.Right - d + inset))
-        location.Y = Math.Max(wa.Top - inset, Math.Min(location.Y, wa.Bottom - d + inset))
+        location.X = Math.Max(wa.Left, Math.Min(location.X, wa.Right - d))
+        location.Y = Math.Max(wa.Top, Math.Min(location.Y, wa.Bottom - d))
     End Sub
     Private Function GetCircleEdgeInsetPx() As Integer
         Dim sizePx = Math.Max(16, PixelDiameter())
