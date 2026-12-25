@@ -2,7 +2,7 @@
 Imports System.Drawing.Imaging
 Imports System.Runtime.InteropServices
 
-Public Class PlayerMiniLayered
+Public Class PlayerMini
     Inherits Form
 
     ' DECLARATIONS
