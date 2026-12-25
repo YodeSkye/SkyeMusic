@@ -5213,7 +5213,7 @@ Public Class Player
         format = Nothing
     End Sub
     Friend Sub OpenURL()
-        Dim frmAddStream As New PlayerAddStream
+        Dim frmAddStream As New AddStream
         Dim uriresult As Uri = Nothing
         If Clipboard.ContainsText Then
             frmAddStream.NewStream.Path = Clipboard.GetText

@@ -1,7 +1,7 @@
 ﻿
 Imports SkyeMusic.My
 
-Public Class PlayerAddStream
+Public Class AddStream
 
     'Declarations
     Private mMove As Boolean = False
