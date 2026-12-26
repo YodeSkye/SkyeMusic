@@ -360,7 +360,6 @@ Namespace My
         Friend ReadOnly UserPath As String = Skye.Common.StorageManager.GetAppDirectory 'UserPath is the base path for user-specific files.
 #If DEBUG Then
         Private ReadOnly RegPath As String = "Software\\" + My.Application.Info.ProductName + "DEV" 'RegPath is the path to the registry key where application settings are stored.
-        'Friend ReadOnly PlaylistPath As String = UserPath + My.Application.Info.ProductName + "PlaylistDEV.xml" 'PlayerPath is the path to the playlist XML file.
         Friend ReadOnly LibraryPath As String = UserPath + My.Application.Info.ProductName + "LibraryDEV.xml" 'LibraryPath is the path to the media library XML file.
         Private ReadOnly HistoryPath As String = UserPath + My.Application.Info.ProductName + "HistoryDEV.xml" 'HistoryPath is the path to the media history XML file.
         Private ReadOnly HistoryDatabasePath As String = UserPath + My.Application.Info.ProductName + "HistoryDEV.db" 'HistoryDatabasePath is the path to the SQLite database file.
@@ -368,7 +367,6 @@ Namespace My
         Friend ReadOnly DownloadPath As String = UserPath + "DownloadsDEV\" 'DownloadPath is the path to the Downloads folder.
 #Else
         Private ReadOnly RegPath As String = "Software\\" + My.Application.Info.ProductName 'RegPath is the path to the registry key where application settings are stored.
-        'Friend ReadOnly PlaylistPath As String = UserPath + My.Application.Info.ProductName + "Playlist.xml" 'PlayerPath is the path to the playlist XML file.
         Friend ReadOnly LibraryPath As String = UserPath + My.Application.Info.ProductName + "Library.xml" 'LibraryPath is the path to the media library XML file.
         Private ReadOnly HistoryPath As String = UserPath + My.Application.Info.ProductName + "History.xml" 'HistoryPath is the path to the media history XML file.
         Private ReadOnly HistoryDatabasePath As String = UserPath + My.Application.Info.ProductName + "History.db" 'HistoryDatabasePath is the path to the SQLite database file.
@@ -1333,14 +1331,6 @@ Namespace My
                 Public Property FractalCloudSwirlSpeedAudioFactor As Double = 10.0F ' 1-30 How much audio affects swirl speed.
                 Public Property FractalCloudTimeIncrement As Double = 0.02F ' 0.005F-0.100F Increment for fractal time variable. Animation Speed.
 
-                'Julia Fractal Visualizer Settings
-                Public Property JuliaFractalAllowMiniMode As Boolean = True ' Whether to allow mini mode for the Julia fractal visualizer.
-                Public Property JuliaFractalBaseCX As Single = -0.7F '-1.0 to +1.0 '+1 *100 'The fixed real part of the Julia constant. This anchors the fractal’s overall shape.
-                Public Property JuliaFractalBassInfluence As Single = 0.5F '0.0 - 25.0 '*10 'How much the low‑frequency audio band shifts the real part (cx). Strong bass makes the fractal “wobble” horizontally.
-                Public Property JuliaFractalBaseCY As Single = 0.27015F '-1.0 to +1.0 '+1 *100 'The fixed imaginary part of the Julia constant. This sets the fractal’s vertical symmetry and complexity.
-                Public Property JuliaFractalMidInfluence As Single = 2.5F '0.0F - 25.0F '*10 'How much the mid‑frequency audio band shifts the imaginary part (cy). Strong mids make the fractal “stretch” vertically.
-                Public Property JuliaFractalMaxIterations As Integer = 100 '10-250 '*1 'Controls fractal detail: higher values = sharper, slower; lower values = simpler, faster.
-
                 ' Hyperspace Tunnel Visualizer Settings
                 Public Property HyperspaceTunnelAllowMiniMode As Boolean = True ' Whether to allow mini mode for the hyperspace tunnel visualizer.
                 Public Property HyperspaceTunnelParticleCount As Integer = 1000 '100-5000 Number of particles in the tunnel.
@@ -1626,15 +1616,6 @@ Namespace My
                     Visualizers.FractalCloudSwirlSpeedBase = CDbl(Val(RegSubKey.GetValue("FractalCloudSwirlSpeedBase", 0.01F.ToString)))
                     Visualizers.FractalCloudSwirlSpeedAudioFactor = CDbl(Val(RegSubKey.GetValue("FractalCloudSwirlSpeedAudioFactor", 10.0F.ToString)))
                     Visualizers.FractalCloudTimeIncrement = CDbl(Val(RegSubKey.GetValue("FractalCloudTimeIncrement", 0.02F.ToString)))
-                    Select Case RegSubKey.GetValue("JuliaFractalAllowMiniMode", "True").ToString
-                        Case "False", "0" : Visualizers.JuliaFractalAllowMiniMode = False
-                        Case Else : Visualizers.JuliaFractalAllowMiniMode = True
-                    End Select
-                    Visualizers.JuliaFractalBaseCX = CSng(Val(RegSubKey.GetValue("JuliaFractalBaseCX", (-0.7F).ToString)))
-                    Visualizers.JuliaFractalBassInfluence = CSng(Val(RegSubKey.GetValue("JuliaFractalBassInfluence", 0.5F.ToString)))
-                    Visualizers.JuliaFractalBaseCY = CSng(Val(RegSubKey.GetValue("JuliaFractalBaseCY", 0.27015F.ToString)))
-                    Visualizers.JuliaFractalMidInfluence = CSng(Val(RegSubKey.GetValue("JuliaFractalMidInfluence", 2.5F.ToString)))
-                    Visualizers.JuliaFractalMaxIterations = CInt(Val(RegSubKey.GetValue("JuliaFractalMaxIterations", 100.ToString)))
                     Select Case RegSubKey.GetValue("HyperspaceTunnelAllowMiniMode", "True").ToString
                         Case "False", "0" : Visualizers.HyperspaceTunnelAllowMiniMode = False
                         Case Else : Visualizers.HyperspaceTunnelAllowMiniMode = True
@@ -1862,12 +1843,6 @@ Namespace My
                     RegSubKey.SetValue("FractalCloudSwirlSpeedBase", Visualizers.FractalCloudSwirlSpeedBase.ToString, Microsoft.Win32.RegistryValueKind.String)
                     RegSubKey.SetValue("FractalCloudSwirlSpeedAudioFactor", Visualizers.FractalCloudSwirlSpeedAudioFactor.ToString, Microsoft.Win32.RegistryValueKind.String)
                     RegSubKey.SetValue("FractalCloudTimeIncrement", Visualizers.FractalCloudTimeIncrement.ToString, Microsoft.Win32.RegistryValueKind.String)
-                    RegSubKey.SetValue("JuliaFractalAllowMiniMode", Visualizers.JuliaFractalAllowMiniMode.ToString, Microsoft.Win32.RegistryValueKind.String)
-                    RegSubKey.SetValue("JuliaFractalBaseCX", Visualizers.JuliaFractalBaseCX.ToString, Microsoft.Win32.RegistryValueKind.String)
-                    RegSubKey.SetValue("JuliaFractalBassInfluence", Visualizers.JuliaFractalBassInfluence.ToString, Microsoft.Win32.RegistryValueKind.String)
-                    RegSubKey.SetValue("JuliaFractalBaseCY", Visualizers.JuliaFractalBaseCY.ToString, Microsoft.Win32.RegistryValueKind.String)
-                    RegSubKey.SetValue("JuliaFractalMidInfluence", Visualizers.JuliaFractalMidInfluence.ToString, Microsoft.Win32.RegistryValueKind.String)
-                    RegSubKey.SetValue("JuliaFractalMaxIterations", Visualizers.JuliaFractalMaxIterations.ToString, Microsoft.Win32.RegistryValueKind.String)
                     RegSubKey.SetValue("HyperspaceTunnelAllowMiniMode", Visualizers.HyperspaceTunnelAllowMiniMode.ToString, Microsoft.Win32.RegistryValueKind.String)
                     RegSubKey.SetValue("HyperspaceTunnelParticleCount", Visualizers.HyperspaceTunnelParticleCount.ToString, Microsoft.Win32.RegistryValueKind.String)
                     RegSubKey.SetValue("HyperspaceTunnelSwirlSpeedBase", Visualizers.HyperspaceTunnelSwirlSpeedBase.ToString, Microsoft.Win32.RegistryValueKind.String)
