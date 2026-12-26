@@ -881,13 +881,7 @@ Public Class PlayerMini
         End If
     End Sub
     Private Function GetVisualizerSafeScale() As Single
-        Dim hinted = TryCast(_activeVisualizer, Player.ICircularVisualizerHint)
-        If hinted Is Nothing Then Return 1.0F
-
-        Dim scale = hinted.MiniPlayerSafeScale
-        If Single.IsNaN(scale) OrElse Single.IsInfinity(scale) Then Return 1.0F
-
-        Return Math.Max(0.55F, Math.Min(1.0F, scale))
+        Return 1.0F
     End Function
     Private Function GetDpiScale() As Single
         Return Me.DeviceDpi / 96.0F
