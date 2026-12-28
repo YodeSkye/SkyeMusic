@@ -33,6 +33,7 @@ Partial Class Player
         CMIPlaylistAdd = New ToolStripMenuItem()
         CMIPlaylistRemove = New ToolStripMenuItem()
         CMIClearPlaylist = New ToolStripMenuItem()
+        CMISendToPlaylist = New ToolStripMenuItem()
         CMIEditTitle = New ToolStripMenuItem()
         ToolStripSeparator1 = New ToolStripSeparator()
         CMIShowCurrent = New ToolStripMenuItem()
@@ -133,10 +134,10 @@ Partial Class Player
         ' CMPlaylist
         ' 
         CMPlaylist.Font = New Font("Segoe UI", 12F, FontStyle.Regular, GraphicsUnit.Point, CByte(0))
-        CMPlaylist.Items.AddRange(New ToolStripItem() {CMIPlay, CMIQueue, CMIPlayWithWindows, ToolStripSeparator3, CMIPlaylistAdd, CMIPlaylistRemove, CMIClearPlaylist, CMIEditTitle, ToolStripSeparator1, CMIShowCurrent, CMIRating, CMIExclude, CMIViewInLibrary, CMIEditTag, ToolStripSeparator6, CMIHelperApp1, CMIHelperApp2, CMIOpenLocation, TSSeparatorExternalTools, CMICopyTitle, CMICopyFileName, CMICopyFilePath})
+        CMPlaylist.Items.AddRange(New ToolStripItem() {CMIPlay, CMIQueue, CMIPlayWithWindows, ToolStripSeparator3, CMIPlaylistAdd, CMIPlaylistRemove, CMIClearPlaylist, CMISendToPlaylist, CMIEditTitle, ToolStripSeparator1, CMIShowCurrent, CMIRating, CMIExclude, CMIViewInLibrary, CMIEditTag, ToolStripSeparator6, CMIHelperApp1, CMIHelperApp2, CMIOpenLocation, TSSeparatorExternalTools, CMICopyTitle, CMICopyFileName, CMICopyFilePath})
         CMPlaylist.Name = "CMPlaylist"
         CMPlaylist.ShowItemToolTips = False
-        CMPlaylist.Size = New Size(217, 496)
+        CMPlaylist.Size = New Size(217, 544)
         ' 
         ' CMIPlay
         ' 
@@ -169,7 +170,7 @@ Partial Class Player
         CMIPlaylistAdd.Image = My.Resources.Resources.ImageAdd16
         CMIPlaylistAdd.Name = "CMIPlaylistAdd"
         CMIPlaylistAdd.Size = New Size(216, 26)
-        CMIPlaylistAdd.Text = "Add"
+        CMIPlaylistAdd.Text = "Add Files"
         ' 
         ' CMIPlaylistRemove
         ' 
@@ -184,6 +185,13 @@ Partial Class Player
         CMIClearPlaylist.Name = "CMIClearPlaylist"
         CMIClearPlaylist.Size = New Size(216, 26)
         CMIClearPlaylist.Text = "Clear Playlist"
+        ' 
+        ' CMISendToPlaylist
+        ' 
+        CMISendToPlaylist.Image = My.Resources.Resources.ImageAdd16
+        CMISendToPlaylist.Name = "CMISendToPlaylist"
+        CMISendToPlaylist.Size = New Size(216, 26)
+        CMISendToPlaylist.Text = "Send To Playlist"
         ' 
         ' CMIEditTitle
         ' 
@@ -971,4 +979,5 @@ Partial Class Player
     Friend WithEvents DBEXVertRight As Skye.UI.DataBarEX
     Friend WithEvents CMIExclude As ToolStripMenuItem
     Friend WithEvents CoBoxPlaylists As Skye.UI.ComboBox
+    Friend WithEvents CMISendToPlaylist As ToolStripMenuItem
 End Class

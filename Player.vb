@@ -2,6 +2,7 @@
 Imports System.Buffers
 Imports System.ComponentModel
 Imports System.IO
+Imports System.Runtime.CompilerServices
 Imports System.Text
 Imports LibVLCSharp.Shared
 Imports MetaBrainz.MusicBrainz
@@ -3649,6 +3650,7 @@ Public Class Player
         End If
         If LVPlaylist.SelectedItems.Count = 0 Then
             CMIPlaylistRemove.Enabled = False
+            CMISendToPlaylist.Enabled = False
             CMIEditTitle.Enabled = False
             CMIRating.Enabled = False
             CMIExclude.Visible = False
@@ -3668,6 +3670,13 @@ Public Class Player
             TSSeparatorExternalTools.Visible = False
         Else
             CMIPlaylistRemove.Enabled = True
+            CMISendToPlaylist.Enabled = True
+            If App.Settings.Playlists.Count > 1 Then
+                PopulateSendToPlaylistMenu()
+                CMISendToPlaylist.Visible = True
+            Else
+                CMISendToPlaylist.Visible = False
+            End If
             CMIEditTitle.Enabled = True
             CMIRating.Enabled = True
             CMIExclude.Visible = True
@@ -3792,6 +3801,71 @@ Public Class Player
     Private Sub CMIClearPlaylistClick(sender As Object, e As EventArgs) Handles CMIClearPlaylist.Click
         LVPlaylist.Items.Clear()
         RaiseEvent PlaylistChanged()
+    End Sub
+    Private Sub CMISendToPlaylistItem_Click(sender As Object, e As EventArgs)
+        Dim menuItem = TryCast(sender, ToolStripMenuItem)
+        Dim targetPlaylist = TryCast(menuItem?.Tag, String)
+        If String.IsNullOrWhiteSpace(targetPlaylist) Then Exit Sub
+        If String.Equals(targetPlaylist, CurrentPlaylist, StringComparison.OrdinalIgnoreCase) Then Exit Sub
+        If LVPlaylist.SelectedItems.Count = 0 Then Exit Sub
+        Dim targetPath As String = App.GetPlaylistPath(targetPlaylist)
+        Dim serializer As New System.Xml.Serialization.XmlSerializer(GetType(List(Of App.PlaylistTrackType)))
+        Dim items As New List(Of App.PlaylistTrackType)()
+        Dim titleCol = LVPlaylist.Columns("Title").Index
+        Dim pathCol = LVPlaylist.Columns("Path").Index
+        Dim excludedSubItem = LVPlaylist.Columns("Excluded")
+
+        ' Get existing items from the target playlist if it exists
+        If IO.File.Exists(targetPath) Then
+            Try
+                Using fs As New IO.FileStream(targetPath, IO.FileMode.Open, IO.FileAccess.Read, IO.FileShare.Read)
+                    Dim existing = TryCast(serializer.Deserialize(fs), List(Of App.PlaylistTrackType))
+                    If existing IsNot Nothing Then
+                        items = existing
+                    End If
+                End Using
+            Catch ex As Exception
+                Skye.Common.Log.Write($"Send To Playlist Failed (read error on {targetPath}): {ex.Message}")
+                Exit Sub
+            End Try
+        End If
+
+        ' Create a HashSet to track existing paths for quick lookup
+        Dim existingPaths As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        For Each existing In items
+            If Not String.IsNullOrWhiteSpace(existing.Path) Then
+                existingPaths.Add(existing.Path)
+            End If
+        Next
+
+        ' Add selected items to the target playlist, avoiding duplicates
+        For Each lvi As ListViewItem In LVPlaylist.SelectedItems
+            Dim trackPath = lvi.SubItems(pathCol).Text
+            If String.IsNullOrWhiteSpace(trackPath) OrElse Not existingPaths.Add(trackPath) Then
+                Continue For
+            End If
+
+            Dim isExcluded As Boolean = False
+            If excludedSubItem IsNot Nothing AndAlso lvi.SubItems.Count > excludedSubItem.Index Then
+                Boolean.TryParse(lvi.SubItems(excludedSubItem.Index).Text, isExcluded)
+            End If
+
+            items.Add(New App.PlaylistTrackType With {
+                .Title = lvi.SubItems(titleCol).Text,
+                .Path = trackPath,
+                .Excluded = isExcluded
+            })
+        Next
+
+        ' Serialize the updated playlist to the target file
+        Try
+            Using sw As New IO.StreamWriter(targetPath, append:=False, encoding:=System.Text.Encoding.UTF8)
+                serializer.Serialize(sw, items)
+            End Using
+        Catch ex As Exception
+            Skye.Common.Log.Write($"Send To Playlist Failed (write error on {targetPath}): {ex.Message}")
+        End Try
+
     End Sub
     Private Sub CMIEditTitle_Click(sender As Object, e As EventArgs) Handles CMIEditTitle.Click
         Dim lvi = LVPlaylist.SelectedItems(0)
@@ -5402,6 +5476,23 @@ Public Class Player
 
         Return Nothing
     End Function
+    Private Sub PopulateSendToPlaylistMenu()
+        For i = CMISendToPlaylist.DropDownItems.Count - 1 To 0 Step -1
+            Dim existing = CMISendToPlaylist.DropDownItems(i)
+            CMISendToPlaylist.DropDownItems.RemoveAt(i)
+            existing.Dispose()
+        Next
+
+        For Each pl In App.Settings.Playlists
+            If pl = CurrentPlaylist Then Continue For
+            Dim item As New ToolStripMenuItem(pl) With {
+                .Tag = pl
+            }
+            AddHandler item.Click, AddressOf CMISendToPlaylistItem_Click
+            CMISendToPlaylist.DropDownItems.Add(item)
+        Next
+
+    End Sub
 
     ' Queue
     Friend Sub QueuePath(path As String)
