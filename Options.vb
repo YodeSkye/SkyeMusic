@@ -618,6 +618,9 @@ Public Class Options
             TxtBoxAudioServerPort.SelectAll()
         End If
     End Sub
+    Private Sub LLblScrobbleLBGetToken_LinkClicked(sender As Object, e As LinkLabelLinkClickedEventArgs) Handles LLblScrobbleLBGetToken.LinkClicked
+        Process.Start(New ProcessStartInfo("https://listenbrainz.org/settings/") With {.UseShellExecute = True})
+    End Sub
     Private Sub ChkBoxVolumeBoost_Click(sender As Object, e As EventArgs) Handles ChkBoxVolumeBoost.Click
         If ChkBoxVolumeBoost.Checked Then
             App.Settings.AudioOutputModule = App.AudioOutputModuleTypes.DirectSound
@@ -1072,6 +1075,9 @@ Public Class Options
             CkBoxShowNowPlayingToast.BackColor = c
             CkBoxPlayerShowMeterHoro.BackColor = c
             CkBoxPlayerShowMeterVert.BackColor = c
+            CkBoxScrobbleEnabled.BackColor = c
+            CkBoxScrobbleLBEnabled.BackColor = c
+            CkBoxScrobbleLBNowPlaying.BackColor = c
             CkBoxLibrarySearchSubFolders.BackColor = c
             CkBoxWatchFolders.BackColor = c
             CkBoxWatchFoldersUpdateLibrary.BackColor = c
@@ -1109,6 +1115,9 @@ Public Class Options
             CkBoxShowNowPlayingToast.BackColor = App.CurrentTheme.BackColor
             CkBoxPlayerShowMeterHoro.BackColor = App.CurrentTheme.BackColor
             CkBoxPlayerShowMeterVert.BackColor = App.CurrentTheme.BackColor
+            CkBoxScrobbleEnabled.BackColor = App.CurrentTheme.BackColor
+            CkBoxScrobbleLBEnabled.BackColor = App.CurrentTheme.BackColor
+            CkBoxScrobbleLBNowPlaying.BackColor = App.CurrentTheme.BackColor
             CkBoxLibrarySearchSubFolders.BackColor = App.CurrentTheme.BackColor
             CkBoxWatchFolders.BackColor = App.CurrentTheme.BackColor
             CkBoxWatchFoldersUpdateLibrary.BackColor = App.CurrentTheme.BackColor
@@ -1180,6 +1189,9 @@ Public Class Options
         CkBoxShowNowPlayingToast.ForeColor = forecolor
         CkBoxPlayerShowMeterHoro.ForeColor = forecolor
         CkBoxPlayerShowMeterVert.ForeColor = forecolor
+        CkBoxScrobbleEnabled.ForeColor = forecolor
+        CkBoxScrobbleLBEnabled.ForeColor = forecolor
+        CkBoxScrobbleLBNowPlaying.ForeColor = forecolor
         CkBoxSaveWindowMetrics.ForeColor = forecolor
         CkBoxShowTrayIcon.ForeColor = forecolor
         CkBoxMinimizeToTray.ForeColor = forecolor
@@ -1206,6 +1218,7 @@ Public Class Options
         LblCompanionServerPort.ForeColor = forecolor
         LblAudioServerBitrate.ForeColor = forecolor
         LblAudioServerPort.ForeColor = forecolor
+        LblScrobbleLBToken.ForeColor = forecolor
         TxtBoxVoicePushToTalk.BackColor = App.CurrentTheme.ControlBackColor
         TxtBoxVoicePushToTalk.ForeColor = forecolor
         TxtBoxRandomHistoryUpdateInterval.BackColor = App.CurrentTheme.ControlBackColor
@@ -1218,6 +1231,8 @@ Public Class Options
         TxtBoxCompanionServerPort.ForeColor = App.CurrentTheme.TextColor
         TxtBoxAudioServerPort.BackColor = App.CurrentTheme.ControlBackColor
         TxtBoxAudioServerPort.ForeColor = App.CurrentTheme.TextColor
+        TxtBoxScrobbleLBToken.BackColor = App.CurrentTheme.ControlBackColor
+        TxtBoxScrobbleLBToken.ForeColor = App.CurrentTheme.TextColor
         BtnHistoryDBMaintenance.BackColor = App.CurrentTheme.ButtonBackColor
         BtnHistoryDBMaintenance.ForeColor = App.CurrentTheme.ButtonTextColor
         BtnPrunePlaylist.BackColor = App.CurrentTheme.ButtonBackColor

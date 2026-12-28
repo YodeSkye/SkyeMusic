@@ -5961,6 +5961,7 @@ Public Class Player
             'Debug.Print("showing Play Data Path: " & App.SongPlayData.Path)
             App.SongPlayData.StartPlayTime = Now
         End If
+        App.SetListenBrainzNowPlaying(App.SongPlayData.Path, CurrentMediaType)
 
         BtnPlay.Image = App.CurrentTheme.PlayerPause
         If App.FrmMiniPlayer IsNot Nothing Then App.FrmMiniPlayer.SetPlayState()
@@ -6008,6 +6009,7 @@ Public Class Player
         BtnPlay.Image = App.CurrentTheme.PlayerPlay
         If App.FrmMiniPlayer IsNot Nothing Then App.FrmMiniPlayer.SetPlayState()
         App.BroadcastNowPlaying()
+        App.ClearListenBrainzNowPlaying()
     End Sub
     Private Sub OnStop()
         PlayState = PlayStates.Stopped
@@ -6024,9 +6026,10 @@ Public Class Player
         End If
         App.SongPlayData.StopPlayTime = Now
         If App.SongPlayData.IsValid Then
-            App.LogPlayHistory(App.SongPlayData.Path, App.SongPlayData.StartPlayTime, App.SongPlayData.StopPlayTime, CInt((App.SongPlayData.StopPlayTime - App.SongPlayData.StartPlayTime - TotalPausedDuration).TotalSeconds), App.SongPlayData.PlayTrigger)
-            Debug.Print("LOGGING PLAY: " + App.SongPlayData.Path + " | " + App.SongPlayData.IsValid.ToString + " | " + App.SongPlayData.StartPlayTime.ToString + " - " + App.SongPlayData.StopPlayTime.ToString + " | Trigger: " + App.SongPlayData.PlayTrigger.ToString)
-            App.Scrobble(App.SongPlayData, CurrentMediaType)
+            Dim playDurationSeconds As TimeSpan = App.SongPlayData.StopPlayTime - App.SongPlayData.StartPlayTime - TotalPausedDuration
+            App.LogPlayHistory(App.SongPlayData.Path, App.SongPlayData.StartPlayTime, App.SongPlayData.StopPlayTime, CInt(playDurationSeconds.TotalSeconds), App.SongPlayData.PlayTrigger)
+            Debug.Print("LOGGING PLAY: " + App.SongPlayData.Path + " | " + App.SongPlayData.IsValid.ToString + " | " + App.SongPlayData.StartPlayTime.ToString + " - " + App.SongPlayData.StopPlayTime.ToString + " - " + playDurationSeconds.TotalSeconds.ToString + " | Trigger: " + App.SongPlayData.PlayTrigger.ToString)
+            App.Scrobble(App.SongPlayData, CurrentMediaType, CLng(playDurationSeconds.TotalMilliseconds))
         End If
         App.SongPlayData = New App.PlayData
         TotalPausedDuration = TimeSpan.Zero
@@ -6055,6 +6058,7 @@ Public Class Player
         If FullScreen Then FullScreen = False
         VLCViewer.Visible = False
         App.BroadcastNowPlaying()
+        App.ClearListenBrainzNowPlaying()
 
     End Sub
     Private Sub ShowPosition()

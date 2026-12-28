@@ -7,6 +7,7 @@ Imports System.Net
 Imports System.Net.Http
 Imports System.Net.Sockets
 Imports System.Speech.Recognition
+Imports System.Text
 Imports System.Text.Json
 Imports System.Threading
 Imports System.Xml.Serialization
@@ -795,6 +796,7 @@ Namespace My
             Public Property Duration As Integer
             Public Property PlayTrigger As String
         End Class
+        Private ReadOnly ScrobbleHttpClient As New HttpClient() With {.Timeout = TimeSpan.FromSeconds(10)}
 
         ' XML Saved History
         Friend History As New Collections.Generic.List(Of Song) 'History is a list that stores the history of songs and streams in the Library and Playlist.
@@ -1239,6 +1241,10 @@ Namespace My
             Friend Shared PlayMode As PlayModes = PlayModes.Random
             Friend Shared ShowNowPlayingToast As Boolean = True
             Friend Shared NowPlayingToastLocation As Skye.UI.ToastLocation = Skye.UI.ToastLocation.TopRight
+            Friend Shared ScrobbleEnabled As Boolean = False
+            Friend Shared ScrobbleListenBrainzEnabled As Boolean = False
+            Friend Shared ScrobbleListenBrainzNowPlaying As Boolean = False
+            Friend Shared ScrobbleListenBrainzToken As String = String.Empty
 
             ' Playlist
             Friend Shared Playlists As Collections.Generic.List(Of String)
@@ -5073,13 +5079,14 @@ Namespace My
 
             Return plays
         End Function
-        Friend Sub Scrobble(play As PlayData, sourceType As MediaSourceTypes)
+        Friend Sub Scrobble(play As PlayData, sourceType As MediaSourceTypes, playtimeMS As Long)
             If play Is Nothing OrElse Not play.IsValid OrElse String.IsNullOrWhiteSpace(play.Path) Then Exit Sub
             If sourceType = MediaSourceTypes.Stream Then Exit Sub
             Dim startedAtUnix As Long = New DateTimeOffset(play.StartPlayTime.ToUniversalTime()).ToUnixTimeSeconds()
             Dim artist As String = Nothing
             Dim title As String = Nothing
             Dim album As String = Nothing
+            Dim durationMS As Long = 0
             Select Case sourceType
                 Case MediaSourceTypes.File
                     If Not IO.File.Exists(play.Path) Then Exit Sub
@@ -5088,6 +5095,7 @@ Namespace My
                             artist = tf.Tag.FirstPerformer
                             title = tf.Tag.Title
                             album = tf.Tag.Album
+                            durationMS = CLng(tf.Properties.Duration.TotalMilliseconds)
                         End Using
                     Catch ex As Exception
                         Skye.Common.Log.Write($"Scrobble Tag Read Failed for {play.Path}: {ex.Message}")
@@ -5099,12 +5107,166 @@ Namespace My
             End Select
             If String.IsNullOrWhiteSpace(artist) OrElse String.IsNullOrWhiteSpace(title) Then Exit Sub
             Debug.Print($"Scrobbling: {artist} - {title} ({album}) at {startedAtUnix}")
-            ' Kick off the async senders in the background with their own try/catch inside
-            'Task.Run(Async Function()
-            '             Await SendListenBrainzAsync(artist, title, album, startedAtUnix)
-            '             Await SendLastFmAsync(artist, title, album, startedAtUnix)
-            '         End Function)
+
+            Task.Run(Async Function()
+                         Await ScrobbleToListenBrainzAsync("", artist, title, album, durationMS, startedAtUnix, playtimeMS)
+                     End Function)
         End Sub
+        Friend Sub SetListenBrainzNowPlaying(path As String, sourceType As MediaSourceTypes)
+            If String.IsNullOrWhiteSpace(path) Then Exit Sub
+            If sourceType = MediaSourceTypes.Stream Then Exit Sub
+            Dim artist As String = Nothing
+            Dim title As String = Nothing
+            Dim album As String = Nothing
+            Dim durationMS As Long = 0
+            Select Case sourceType
+                Case MediaSourceTypes.File
+                    If Not IO.File.Exists(path) Then Exit Sub
+                    Try
+                        Using tf = TagLib.File.Create(path)
+                            artist = tf.Tag.FirstPerformer
+                            title = tf.Tag.Title
+                            album = tf.Tag.Album
+                            durationMS = CLng(tf.Properties.Duration.TotalMilliseconds)
+                        End Using
+                    Catch ex As Exception
+                        Skye.Common.Log.Write($"NowPlaying Tag Read Failed for {path}: {ex.Message}")
+                        Exit Sub
+                    End Try
+                Case MediaSourceTypes.AudioCD
+                    Exit Sub
+            End Select
+            If String.IsNullOrWhiteSpace(artist) OrElse String.IsNullOrWhiteSpace(title) Then Exit Sub
+            Debug.Print($"Scrobbling Now Playing: {artist} - {title} ({album})")
+
+            Task.Run(Async Function()
+                         Await ScrobbleNowPlayingToListenBrainzAsync("", artist, title, album, durationMS)
+                     End Function)
+        End Sub
+        Friend Sub ClearListenBrainzNowPlaying()
+            Debug.Print("Scrobbling - Clearing Now Playing on ListenBrainz")
+
+            Task.Run(Async Function()
+                         Await ScrobbleClearNowPlayingOnListenBrainzAsync("")
+                     End Function)
+        End Sub
+        Private Async Function ScrobbleToListenBrainzAsync(token As String, artist As String, title As String, album As String, durationMS As Long, startedAtUnix As Long, playedtimeMS As Long) As Task
+            If String.IsNullOrWhiteSpace(token) Then Exit Function
+            Dim trackMetadata As New Dictionary(Of String, Object) From {
+                {"artist_name", artist.Trim()},
+                {"track_name", title.Trim()}
+            }
+            If Not String.IsNullOrWhiteSpace(album) Then
+                trackMetadata("release_name") = album.Trim()
+            End If
+            Dim additionalInfo As New Dictionary(Of String, Object) From {
+                {"submission_client", "SkyeMusic"},
+                {"submission_client_version", "2.0"}
+            }
+            If durationMS > 0 Then
+                additionalInfo("duration_ms") = durationMS
+            End If
+            If playedtimeMS > 0 Then
+                additionalInfo("duration_played_ms") = playedtimeMS
+            End If
+            trackMetadata("additional_info") = additionalInfo
+            Dim bodyObj As New Dictionary(Of String, Object) From {
+                {"listen_type", "single"},
+                {"payload", New Object() {
+                    New Dictionary(Of String, Object) From {
+                        {"listened_at", startedAtUnix},
+                        {"track_metadata", trackMetadata}
+                    }
+                }}
+            }
+            Dim json As String = JsonSerializer.Serialize(bodyObj)
+
+            Try
+                Using req As New HttpRequestMessage(HttpMethod.Post, "https://api.listenbrainz.org/1/submit-listens")
+                    req.Headers.TryAddWithoutValidation("Authorization", $"Token {token.Trim()}")
+                    req.Headers.UserAgent.ParseAdd("SkyeMusic/2.0 (https://github.com/YodeSkye/SkyeMusic)")
+                    req.Content = New StringContent(json, Encoding.UTF8, "application/json")
+                    Using resp As HttpResponseMessage = Await ScrobbleHttpClient.SendAsync(req).ConfigureAwait(False)
+                        If Not resp.IsSuccessStatusCode Then
+                            Dim errBody As String = Await resp.Content.ReadAsStringAsync().ConfigureAwait(False)
+                            Skye.Common.Log.Write($"ListenBrainz scrobble failed ({CInt(resp.StatusCode)}): {errBody}")
+                        End If
+                    End Using
+                End Using
+            Catch ex As Exception
+                Skye.Common.Log.Write($"ListenBrainz scrobble error: {ex.Message}")
+            End Try
+        End Function
+        Private Async Function ScrobbleNowPlayingToListenBrainzAsync(token As String, artist As String, title As String, album As String, durationMS As Long) As Task
+            If String.IsNullOrWhiteSpace(token) Then Exit Function
+            Dim trackMetadata As New Dictionary(Of String, Object) From {
+                {"artist_name", artist.Trim()},
+                {"track_name", title.Trim()}
+            }
+            If Not String.IsNullOrWhiteSpace(album) Then
+                trackMetadata("release_name") = album.Trim()
+            End If
+            Dim additionalInfo As New Dictionary(Of String, Object) From {
+                {"submission_client", "SkyeMusic"},
+                {"submission_client_version", "2.0"}
+            }
+            If durationMS > 0 Then
+                additionalInfo("duration_ms") = durationMS
+            End If
+            trackMetadata("additional_info") = additionalInfo
+            Dim bodyObj As New Dictionary(Of String, Object) From {
+                {"listen_type", "playing_now"},
+                {"payload", New Object() {
+                    New Dictionary(Of String, Object) From {
+                        {"track_metadata", trackMetadata}
+                    }
+                }}
+            }
+            Dim json As String = JsonSerializer.Serialize(bodyObj)
+
+            Try
+                Using req As New HttpRequestMessage(HttpMethod.Post, "https://api.listenbrainz.org/1/submit-listens")
+                    req.Headers.TryAddWithoutValidation("Authorization", $"Token {token.Trim()}")
+                    req.Headers.UserAgent.ParseAdd("SkyeMusic/2.0 (https://github.com/YodeSkye/SkyeMusic)")
+                    req.Content = New StringContent(json, Encoding.UTF8, "application/json")
+                    Using resp As HttpResponseMessage = Await ScrobbleHttpClient.SendAsync(req).ConfigureAwait(False)
+                        ''Debug.Print($"[LB] {CInt(resp.StatusCode)} -> {resp}")
+                        If Not resp.IsSuccessStatusCode Then
+                            Dim errBody As String = Await resp.Content.ReadAsStringAsync().ConfigureAwait(False)
+                            Skye.Common.Log.Write($"ListenBrainz playing_now failed ({CInt(resp.StatusCode)}): {errBody}")
+                        End If
+                    End Using
+                End Using
+            Catch ex As Exception
+                Skye.Common.Log.Write($"ListenBrainz playing_now error: {ex.Message}")
+            End Try
+        End Function
+        Private Async Function ScrobbleClearNowPlayingOnListenBrainzAsync(token As String) As Task
+            If String.IsNullOrWhiteSpace(token) Then Exit Function
+            Dim bodyObj As New Dictionary(Of String, Object) From {
+                {"client", "SkyeMusic"}
+            }
+            Dim json As String = JsonSerializer.Serialize(bodyObj)
+
+            Try
+                Using req As New HttpRequestMessage(HttpMethod.Post, "https://api.listenbrainz.org/1/playing-now/delete")
+                    req.Headers.TryAddWithoutValidation("Authorization", $"Token {token.Trim()}")
+                    req.Headers.UserAgent.ParseAdd("SkyeMusic/2.0 (https://github.com/YodeSkye/SkyeMusic)")
+                    req.Content = New StringContent(json, Encoding.UTF8, "application/json")
+                    Using resp As HttpResponseMessage = Await ScrobbleHttpClient.SendAsync(req).ConfigureAwait(False)
+                        'Debug.Print($"[LB] {CInt(resp.StatusCode)} -> {resp}")
+                        ' 200 OK = cleared (or nothing active), 404 = active track is from a different client
+                        If Not resp.IsSuccessStatusCode AndAlso resp.StatusCode <> Net.HttpStatusCode.NotFound Then
+                            Dim errBody As String = Await resp.Content.ReadAsStringAsync().ConfigureAwait(False)
+                            Skye.Common.Log.Write($"ListenBrainz clear playing_now failed ({CInt(resp.StatusCode)}): {errBody}")
+                        End If
+                    End Using
+                End Using
+            Catch ex As Exception
+                Skye.Common.Log.Write($"ListenBrainz clear playing_now error: {ex.Message}")
+            End Try
+        End Function
+
         ' Volume
         Private Async Sub StartSystemVolumeMonitor()
             ' Cancel any previous monitor if it exists

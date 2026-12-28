@@ -90,6 +90,11 @@ Partial Class Options
         ChkBoxEnableVoicePushToTalk = New CheckBox()
         LblAudioServerBitrate = New Skye.UI.Label()
         TPPlayer = New Syncfusion.Windows.Forms.Tools.TabPageAdv()
+        LLblScrobbleLBGetToken = New LinkLabel()
+        TxtBoxScrobbleLBToken = New TextBox()
+        CkBoxScrobbleLBNowPlaying = New CheckBox()
+        CkBoxScrobbleLBEnabled = New CheckBox()
+        CkBoxScrobbleEnabled = New CheckBox()
         ChkBoxVolumeBoost = New CheckBox()
         CkBoxPlayerShowMeterVert = New CheckBox()
         CkBoxPlayerShowMeterHoro = New CheckBox()
@@ -106,6 +111,7 @@ Partial Class Options
         CkBoxShowNowPlayingToast = New CheckBox()
         LblRandomHistoryUpdateInterval1 = New Skye.UI.Label()
         LblRandomHistoryUpdateInterval2 = New Skye.UI.Label()
+        LblScrobbleLBToken = New Label()
         TPVisualizers = New Syncfusion.Windows.Forms.Tools.TabPageAdv()
         PanelVisualizers = New Panel()
         CoBoxVisualizers = New ComboBox()
@@ -713,7 +719,7 @@ Partial Class Options
         TxtBoxRandomHistoryUpdateInterval.Font = New Font("Segoe UI", 12F, FontStyle.Regular, GraphicsUnit.Point, CByte(0))
         TipError.SetImage(TxtBoxRandomHistoryUpdateInterval, Nothing)
         TipOptions.SetImage(TxtBoxRandomHistoryUpdateInterval, Nothing)
-        TxtBoxRandomHistoryUpdateInterval.Location = New Point(355, 293)
+        TxtBoxRandomHistoryUpdateInterval.Location = New Point(355, 282)
         TxtBoxRandomHistoryUpdateInterval.Name = "TxtBoxRandomHistoryUpdateInterval"
         TxtBoxRandomHistoryUpdateInterval.ShortcutsEnabled = False
         TxtBoxRandomHistoryUpdateInterval.Size = New Size(44, 29)
@@ -1124,6 +1130,11 @@ Partial Class Options
         ' TPPlayer
         ' 
         TPPlayer.BorderStyle = BorderStyle.Fixed3D
+        TPPlayer.Controls.Add(LLblScrobbleLBGetToken)
+        TPPlayer.Controls.Add(TxtBoxScrobbleLBToken)
+        TPPlayer.Controls.Add(CkBoxScrobbleLBNowPlaying)
+        TPPlayer.Controls.Add(CkBoxScrobbleLBEnabled)
+        TPPlayer.Controls.Add(CkBoxScrobbleEnabled)
         TPPlayer.Controls.Add(ChkBoxVolumeBoost)
         TPPlayer.Controls.Add(CkBoxPlayerShowMeterVert)
         TPPlayer.Controls.Add(CkBoxPlayerShowMeterHoro)
@@ -1138,6 +1149,7 @@ Partial Class Options
         TPPlayer.Controls.Add(LblSongPlayMode)
         TPPlayer.Controls.Add(LblRandomHistoryUpdateInterval1)
         TPPlayer.Controls.Add(LblRandomHistoryUpdateInterval2)
+        TPPlayer.Controls.Add(LblScrobbleLBToken)
         TipError.SetImage(TPPlayer, Nothing)
         TipOptions.SetImage(TPPlayer, Nothing)
         TPPlayer.Image = Nothing
@@ -1151,6 +1163,77 @@ Partial Class Options
         TipOptions.SetText(TPPlayer, Nothing)
         TPPlayer.Text = " Player "
         TPPlayer.ThemesEnabled = False
+        ' 
+        ' LLblScrobbleLBGetToken
+        ' 
+        LLblScrobbleLBGetToken.AutoSize = True
+        LLblScrobbleLBGetToken.Font = New Font("Segoe UI", 9.75F, FontStyle.Regular, GraphicsUnit.Point, CByte(0))
+        TipOptions.SetImage(LLblScrobbleLBGetToken, Nothing)
+        TipError.SetImage(LLblScrobbleLBGetToken, Nothing)
+        LLblScrobbleLBGetToken.Location = New Point(736, 212)
+        LLblScrobbleLBGetToken.Name = "LLblScrobbleLBGetToken"
+        LLblScrobbleLBGetToken.Size = New Size(66, 17)
+        LLblScrobbleLBGetToken.TabIndex = 226
+        LLblScrobbleLBGetToken.TabStop = True
+        TipError.SetText(LLblScrobbleLBGetToken, Nothing)
+        TipOptions.SetText(LLblScrobbleLBGetToken, Nothing)
+        LLblScrobbleLBGetToken.Text = "Get Token"
+        ' 
+        ' TxtBoxScrobbleLBToken
+        ' 
+        TipError.SetImage(TxtBoxScrobbleLBToken, Nothing)
+        TipOptions.SetImage(TxtBoxScrobbleLBToken, Nothing)
+        TxtBoxScrobbleLBToken.Location = New Point(505, 229)
+        TxtBoxScrobbleLBToken.Name = "TxtBoxScrobbleLBToken"
+        TxtBoxScrobbleLBToken.Size = New Size(297, 29)
+        TxtBoxScrobbleLBToken.TabIndex = 228
+        TipOptions.SetText(TxtBoxScrobbleLBToken, Nothing)
+        TipError.SetText(TxtBoxScrobbleLBToken, Nothing)
+        ' 
+        ' CkBoxScrobbleLBNowPlaying
+        ' 
+        CkBoxScrobbleLBNowPlaying.AutoSize = True
+        CkBoxScrobbleLBNowPlaying.FlatStyle = FlatStyle.Flat
+        TipOptions.SetImage(CkBoxScrobbleLBNowPlaying, Nothing)
+        TipError.SetImage(CkBoxScrobbleLBNowPlaying, Nothing)
+        CkBoxScrobbleLBNowPlaying.Location = New Point(688, 187)
+        CkBoxScrobbleLBNowPlaying.Name = "CkBoxScrobbleLBNowPlaying"
+        CkBoxScrobbleLBNowPlaying.Size = New Size(114, 25)
+        CkBoxScrobbleLBNowPlaying.TabIndex = 224
+        TipError.SetText(CkBoxScrobbleLBNowPlaying, Nothing)
+        TipOptions.SetText(CkBoxScrobbleLBNowPlaying, Nothing)
+        CkBoxScrobbleLBNowPlaying.Text = "Now Playing"
+        CkBoxScrobbleLBNowPlaying.UseVisualStyleBackColor = True
+        ' 
+        ' CkBoxScrobbleLBEnabled
+        ' 
+        CkBoxScrobbleLBEnabled.AutoSize = True
+        CkBoxScrobbleLBEnabled.FlatStyle = FlatStyle.Flat
+        TipOptions.SetImage(CkBoxScrobbleLBEnabled, Nothing)
+        TipError.SetImage(CkBoxScrobbleLBEnabled, Nothing)
+        CkBoxScrobbleLBEnabled.Location = New Point(485, 187)
+        CkBoxScrobbleLBEnabled.Name = "CkBoxScrobbleLBEnabled"
+        CkBoxScrobbleLBEnabled.Size = New Size(194, 25)
+        CkBoxScrobbleLBEnabled.TabIndex = 222
+        TipError.SetText(CkBoxScrobbleLBEnabled, Nothing)
+        TipOptions.SetText(CkBoxScrobbleLBEnabled, Nothing)
+        CkBoxScrobbleLBEnabled.Text = "Scrobble To ListenBrainz"
+        CkBoxScrobbleLBEnabled.UseVisualStyleBackColor = True
+        ' 
+        ' CkBoxScrobbleEnabled
+        ' 
+        CkBoxScrobbleEnabled.AutoSize = True
+        CkBoxScrobbleEnabled.FlatStyle = FlatStyle.Flat
+        TipOptions.SetImage(CkBoxScrobbleEnabled, Nothing)
+        TipError.SetImage(CkBoxScrobbleEnabled, Nothing)
+        CkBoxScrobbleEnabled.Location = New Point(465, 163)
+        CkBoxScrobbleEnabled.Name = "CkBoxScrobbleEnabled"
+        CkBoxScrobbleEnabled.Size = New Size(151, 25)
+        CkBoxScrobbleEnabled.TabIndex = 220
+        TipError.SetText(CkBoxScrobbleEnabled, Nothing)
+        TipOptions.SetText(CkBoxScrobbleEnabled, Nothing)
+        CkBoxScrobbleEnabled.Text = "Enable Scrobbling"
+        CkBoxScrobbleEnabled.UseVisualStyleBackColor = True
         ' 
         ' ChkBoxVolumeBoost
         ' 
@@ -1173,10 +1256,10 @@ Partial Class Options
         CkBoxPlayerShowMeterVert.FlatStyle = FlatStyle.Flat
         TipOptions.SetImage(CkBoxPlayerShowMeterVert, Nothing)
         TipError.SetImage(CkBoxPlayerShowMeterVert, Nothing)
-        CkBoxPlayerShowMeterVert.Location = New Point(529, 209)
+        CkBoxPlayerShowMeterVert.Location = New Point(269, 78)
         CkBoxPlayerShowMeterVert.Name = "CkBoxPlayerShowMeterVert"
         CkBoxPlayerShowMeterVert.Size = New Size(226, 25)
-        CkBoxPlayerShowMeterVert.TabIndex = 162
+        CkBoxPlayerShowMeterVert.TabIndex = 154
         TipError.SetText(CkBoxPlayerShowMeterVert, Nothing)
         TipOptions.SetText(CkBoxPlayerShowMeterVert, Nothing)
         CkBoxPlayerShowMeterVert.Text = "Show Meters with Album Art"
@@ -1188,10 +1271,10 @@ Partial Class Options
         CkBoxPlayerShowMeterHoro.FlatStyle = FlatStyle.Flat
         TipOptions.SetImage(CkBoxPlayerShowMeterHoro, Nothing)
         TipError.SetImage(CkBoxPlayerShowMeterHoro, Nothing)
-        CkBoxPlayerShowMeterHoro.Location = New Point(529, 178)
+        CkBoxPlayerShowMeterHoro.Location = New Point(269, 55)
         CkBoxPlayerShowMeterHoro.Name = "CkBoxPlayerShowMeterHoro"
         CkBoxPlayerShowMeterHoro.Size = New Size(279, 25)
-        CkBoxPlayerShowMeterHoro.TabIndex = 160
+        CkBoxPlayerShowMeterHoro.TabIndex = 153
         TipError.SetText(CkBoxPlayerShowMeterHoro, Nothing)
         TipOptions.SetText(CkBoxPlayerShowMeterHoro, Nothing)
         CkBoxPlayerShowMeterHoro.Text = "Show Standard Meters while Playing"
@@ -1215,7 +1298,7 @@ Partial Class Options
         GrBoxShowNowPlayingToast.Name = "GrBoxShowNowPlayingToast"
         GrBoxShowNowPlayingToast.RightToLeft = RightToLeft.Yes
         GrBoxShowNowPlayingToast.Size = New Size(196, 111)
-        GrBoxShowNowPlayingToast.TabIndex = 155
+        GrBoxShowNowPlayingToast.TabIndex = 210
         GrBoxShowNowPlayingToast.TabStop = False
         TipError.SetText(GrBoxShowNowPlayingToast, Nothing)
         TipOptions.SetText(GrBoxShowNowPlayingToast, "Select the Location for the Now Playing Toast.")
@@ -1357,7 +1440,7 @@ Partial Class Options
         CkBoxShowNowPlayingToast.Location = New Point(606, 10)
         CkBoxShowNowPlayingToast.Name = "CkBoxShowNowPlayingToast"
         CkBoxShowNowPlayingToast.Size = New Size(196, 25)
-        CkBoxShowNowPlayingToast.TabIndex = 154
+        CkBoxShowNowPlayingToast.TabIndex = 200
         TipError.SetText(CkBoxShowNowPlayingToast, Nothing)
         TipOptions.SetText(CkBoxShowNowPlayingToast, "Show Now Playing Toast in the Specified Location.")
         CkBoxShowNowPlayingToast.Text = "Show Now Playing Toast"
@@ -1369,7 +1452,7 @@ Partial Class Options
         LblRandomHistoryUpdateInterval1.Font = New Font("Segoe UI", 12F)
         TipError.SetImage(LblRandomHistoryUpdateInterval1, Nothing)
         TipOptions.SetImage(LblRandomHistoryUpdateInterval1, Nothing)
-        LblRandomHistoryUpdateInterval1.Location = New Point(14, 296)
+        LblRandomHistoryUpdateInterval1.Location = New Point(14, 285)
         LblRandomHistoryUpdateInterval1.Name = "LblRandomHistoryUpdateInterval1"
         LblRandomHistoryUpdateInterval1.Size = New Size(345, 21)
         LblRandomHistoryUpdateInterval1.TabIndex = 152
@@ -1384,7 +1467,7 @@ Partial Class Options
         LblRandomHistoryUpdateInterval2.Font = New Font("Segoe UI", 12F)
         TipError.SetImage(LblRandomHistoryUpdateInterval2, Nothing)
         TipOptions.SetImage(LblRandomHistoryUpdateInterval2, Nothing)
-        LblRandomHistoryUpdateInterval2.Location = New Point(397, 296)
+        LblRandomHistoryUpdateInterval2.Location = New Point(397, 285)
         LblRandomHistoryUpdateInterval2.Name = "LblRandomHistoryUpdateInterval2"
         LblRandomHistoryUpdateInterval2.Size = New Size(68, 21)
         LblRandomHistoryUpdateInterval2.TabIndex = 153
@@ -1392,6 +1475,19 @@ Partial Class Options
         LblRandomHistoryUpdateInterval2.Text = "Seconds"
         TipError.SetText(LblRandomHistoryUpdateInterval2, Nothing)
         LblRandomHistoryUpdateInterval2.TextAlign = ContentAlignment.MiddleRight
+        ' 
+        ' LblScrobbleLBToken
+        ' 
+        LblScrobbleLBToken.AutoSize = True
+        TipError.SetImage(LblScrobbleLBToken, Nothing)
+        TipOptions.SetImage(LblScrobbleLBToken, Nothing)
+        LblScrobbleLBToken.Location = New Point(506, 209)
+        LblScrobbleLBToken.Name = "LblScrobbleLBToken"
+        LblScrobbleLBToken.Size = New Size(50, 21)
+        LblScrobbleLBToken.TabIndex = 167
+        TipError.SetText(LblScrobbleLBToken, Nothing)
+        LblScrobbleLBToken.Text = "Token"
+        TipOptions.SetText(LblScrobbleLBToken, Nothing)
         ' 
         ' TPVisualizers
         ' 
@@ -1866,4 +1962,10 @@ Partial Class Options
     Friend WithEvents LblAudioServerPort As Skye.UI.Label
     Friend WithEvents CoBoxAudioServerBitrate As Skye.UI.ComboBox
     Friend WithEvents LblAudioServerBitrate As Skye.UI.Label
+    Friend WithEvents TxtBoxScrobbleLBToken As TextBox
+    Friend WithEvents CkBoxScrobbleLBNowPlaying As CheckBox
+    Friend WithEvents CkBoxScrobbleLBEnabled As CheckBox
+    Friend WithEvents CkBoxScrobbleEnabled As CheckBox
+    Friend WithEvents LblScrobbleLBToken As Label
+    Friend WithEvents LLblScrobbleLBGetToken As LinkLabel
 End Class
