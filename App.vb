@@ -14,6 +14,8 @@ Imports Microsoft.Win32
 Imports NAudio.CoreAudioApi
 Imports Skye.Common
 Imports Skye.UI
+Imports SkyeMusic.My.App
+Imports Syncfusion.Windows.Forms.Tools.CheckedChangedEventArgs
 
 Namespace My
 
@@ -778,11 +780,11 @@ Namespace My
 
         ' Database
         Friend Class PlayData
-            Public Property Path As String
-            Public Property StartPlayTime As DateTime
-            Public Property IsValid As Boolean = False
-            Public Property StopPlayTime As DateTime
-            Public Property PlayTrigger As PlayTriggers
+            Public Property Path As String ' Path is the file path of the song or stream that is currently being played.
+            Public Property StartPlayTime As DateTime ' StartPlayTime is the timestamp when the playback of the song or stream started.
+            Public Property IsValid As Boolean = False ' IsValid indicates whether the song is found in the history db.
+            Public Property StopPlayTime As DateTime ' StopPlayTime is the timestamp when the playback of the song or stream stopped.
+            Public Property PlayTrigger As PlayTriggers ' PlayTrigger indicates what triggered the playback of the song or stream.
         End Class
         Friend SongPlayData As New PlayData
         Friend Class PlayRecord
@@ -5071,7 +5073,38 @@ Namespace My
 
             Return plays
         End Function
-
+        Friend Sub Scrobble(play As PlayData, sourceType As MediaSourceTypes)
+            If play Is Nothing OrElse Not play.IsValid OrElse String.IsNullOrWhiteSpace(play.Path) Then Exit Sub
+            If sourceType = MediaSourceTypes.Stream Then Exit Sub
+            Dim startedAtUnix As Long = New DateTimeOffset(play.StartPlayTime.ToUniversalTime()).ToUnixTimeSeconds()
+            Dim artist As String = Nothing
+            Dim title As String = Nothing
+            Dim album As String = Nothing
+            Select Case sourceType
+                Case MediaSourceTypes.File
+                    If Not IO.File.Exists(play.Path) Then Exit Sub
+                    Try
+                        Using tf = TagLib.File.Create(play.Path)
+                            artist = tf.Tag.FirstPerformer
+                            title = tf.Tag.Title
+                            album = tf.Tag.Album
+                        End Using
+                    Catch ex As Exception
+                        Skye.Common.Log.Write($"Scrobble Tag Read Failed for {play.Path}: {ex.Message}")
+                        Exit Sub
+                    End Try
+                Case MediaSourceTypes.AudioCD
+                    ' Audio CD scrobbling not implemented yet
+                    Exit Sub
+            End Select
+            If String.IsNullOrWhiteSpace(artist) OrElse String.IsNullOrWhiteSpace(title) Then Exit Sub
+            Debug.Print($"Scrobbling: {artist} - {title} ({album}) at {startedAtUnix}")
+            ' Kick off the async senders in the background with their own try/catch inside
+            'Task.Run(Async Function()
+            '             Await SendListenBrainzAsync(artist, title, album, startedAtUnix)
+            '             Await SendLastFmAsync(artist, title, album, startedAtUnix)
+            '         End Function)
+        End Sub
         ' Volume
         Private Async Sub StartSystemVolumeMonitor()
             ' Cancel any previous monitor if it exists
