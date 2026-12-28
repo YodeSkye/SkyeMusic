@@ -3813,7 +3813,6 @@ Public Class Player
         Dim items As New List(Of App.PlaylistTrackType)()
         Dim titleCol = LVPlaylist.Columns("Title").Index
         Dim pathCol = LVPlaylist.Columns("Path").Index
-        Dim excludedSubItem = LVPlaylist.Columns("Excluded")
 
         ' Get existing items from the target playlist if it exists
         If IO.File.Exists(targetPath) Then
@@ -3833,31 +3832,29 @@ Public Class Player
         ' Create a HashSet to track existing paths for quick lookup
         Dim existingPaths As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         For Each existing In items
-            If Not String.IsNullOrWhiteSpace(existing.Path) Then
-                existingPaths.Add(existing.Path)
-            End If
+            If Not String.IsNullOrWhiteSpace(existing.Path) Then existingPaths.Add(existing.Path)
         Next
 
         ' Add selected items to the target playlist, avoiding duplicates
+        Dim addedCount As Integer = 0
         For Each lvi As ListViewItem In LVPlaylist.SelectedItems
             Dim trackPath = lvi.SubItems(pathCol).Text
             If String.IsNullOrWhiteSpace(trackPath) OrElse Not existingPaths.Add(trackPath) Then
                 Continue For
             End If
-
             Dim isExcluded As Boolean = False
-            If excludedSubItem IsNot Nothing AndAlso lvi.SubItems.Count > excludedSubItem.Index Then
-                Boolean.TryParse(lvi.SubItems(excludedSubItem.Index).Text, isExcluded)
-            End If
+            Boolean.TryParse(lvi.SubItems("Excluded")?.Text, isExcluded)
 
             items.Add(New App.PlaylistTrackType With {
                 .Title = lvi.SubItems(titleCol).Text,
                 .Path = trackPath,
                 .Excluded = isExcluded
             })
+            addedCount += 1
         Next
 
         ' Serialize the updated playlist to the target file
+        If addedCount = 0 Then Exit Sub
         Try
             Using sw As New IO.StreamWriter(targetPath, append:=False, encoding:=System.Text.Encoding.UTF8)
                 serializer.Serialize(sw, items)
