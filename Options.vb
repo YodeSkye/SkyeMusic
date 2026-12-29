@@ -1,5 +1,4 @@
-﻿
-Imports System.Data.SQLite
+﻿Imports System.Data.SQLite
 Imports System.IO
 Imports SkyeMusic.My
 Imports TagLib.Riff
@@ -140,6 +139,10 @@ Public Class Options
         End If
         CkBoxPlayerShowMeterHoro.Checked = Settings.PlayerMetersShowHorizontal
         CkBoxPlayerShowMeterVert.Checked = Settings.PlayerMetersShowVertical
+        CkBoxScrobbleEnabled.Checked = Settings.ScrobbleEnabled
+        CkBoxScrobbleLBEnabled.Checked = Settings.ScrobbleListenBrainzEnabled
+        CkBoxScrobbleLBNowPlaying.Checked = Settings.ScrobbleListenBrainzNowPlaying
+        TxtBoxScrobbleLBToken.Text = Settings.ScrobbleListenBrainzToken
         CkBoxLibrarySearchSubFolders.Checked = Settings.LibrarySearchSubFolders
         CkBoxWatchFolders.Checked = Settings.WatcherEnabled
         CkBoxWatchFoldersUpdateLibrary.Checked = Settings.WatcherUpdateLibrary
@@ -389,7 +392,7 @@ Public Class Options
         App.StopAudioStreaming()
         App.StartAudioStreaming()
     End Sub
-    Private Sub TxtBox_KeyDown(sender As Object, e As KeyEventArgs) Handles TxtBoxHelperApp1Path.KeyDown, TxtBoxHelperApp1Name.KeyDown, TxtBoxHelperApp2Name.KeyDown, TxtBoxHelperApp2Path.KeyDown, TxtBoxPlaylistTitleSeparator.KeyDown, TxtBoxPlaylistVideoIdentifier.KeyDown, TxtBoxHistoryAutoSaveInterval.KeyDown, TxtBoxHistoryUpdateInterval.KeyDown, TxtBoxRandomHistoryUpdateInterval.KeyDown, TxtBoxStatusMessageDisplayTime.KeyDown, TxtBoxCompanionServerPort.KeyDown, TxtBoxAudioServerPort.KeyDown
+    Private Sub TxtBox_KeyDown(sender As Object, e As KeyEventArgs) Handles TxtBoxHelperApp1Path.KeyDown, TxtBoxHelperApp1Name.KeyDown, TxtBoxHelperApp2Name.KeyDown, TxtBoxHelperApp2Path.KeyDown, TxtBoxPlaylistTitleSeparator.KeyDown, TxtBoxPlaylistVideoIdentifier.KeyDown, TxtBoxHistoryAutoSaveInterval.KeyDown, TxtBoxHistoryUpdateInterval.KeyDown, TxtBoxRandomHistoryUpdateInterval.KeyDown, TxtBoxStatusMessageDisplayTime.KeyDown, TxtBoxCompanionServerPort.KeyDown, TxtBoxAudioServerPort.KeyDown, TxtBoxScrobbleLBToken.KeyDown
         If e.KeyCode = Keys.Enter Then
             e.SuppressKeyPress = True
             Validate()
@@ -398,7 +401,7 @@ Public Class Options
     Private Sub TxtBoxNumbersOnly_KeyPress(ByVal sender As Object, ByVal e As KeyPressEventArgs) Handles TxtBoxHistoryAutoSaveInterval.KeyPress, TxtBoxHistoryUpdateInterval.KeyPress, TxtBoxRandomHistoryUpdateInterval.KeyPress, TxtBoxStatusMessageDisplayTime.KeyPress
         If Not Char.IsNumber(e.KeyChar) AndAlso Not e.KeyChar = ControlChars.Back Then e.Handled = True
     End Sub
-    Private Sub TxtBox_PreviewKeyDown(sender As Object, e As PreviewKeyDownEventArgs) Handles TxtBoxPlaylistTitleSeparator.PreviewKeyDown, TxtBoxPlaylistVideoIdentifier.PreviewKeyDown, MyBase.PreviewKeyDown, TxtBoxHelperApp1Path.PreviewKeyDown, TxtBoxHelperApp1Name.PreviewKeyDown, TxtBoxHelperApp2Name.PreviewKeyDown, TxtBoxHelperApp2Path.PreviewKeyDown, TxtBoxHistoryAutoSaveInterval.PreviewKeyDown, TxtBoxHistoryUpdateInterval.PreviewKeyDown, TxtBoxRandomHistoryUpdateInterval.PreviewKeyDown, TxtBoxStatusMessageDisplayTime.PreviewKeyDown, TxtBoxCompanionServerPort.PreviewKeyDown
+    Private Sub TxtBox_PreviewKeyDown(sender As Object, e As PreviewKeyDownEventArgs) Handles TxtBoxPlaylistTitleSeparator.PreviewKeyDown, TxtBoxPlaylistVideoIdentifier.PreviewKeyDown, MyBase.PreviewKeyDown, TxtBoxHelperApp1Path.PreviewKeyDown, TxtBoxHelperApp1Name.PreviewKeyDown, TxtBoxHelperApp2Name.PreviewKeyDown, TxtBoxHelperApp2Path.PreviewKeyDown, TxtBoxHistoryAutoSaveInterval.PreviewKeyDown, TxtBoxHistoryUpdateInterval.PreviewKeyDown, TxtBoxRandomHistoryUpdateInterval.PreviewKeyDown, TxtBoxStatusMessageDisplayTime.PreviewKeyDown, TxtBoxCompanionServerPort.PreviewKeyDown, TxtBoxScrobbleLBToken.PreviewKeyDown
         CMTxtBox.ShortcutKeys(CType(sender, TextBox), e)
     End Sub
     Private Sub TxtBoxVoicePushToTalk_KeyDown(sender As Object, e As KeyEventArgs) Handles TxtBoxVoicePushToTalk.KeyDown
@@ -618,6 +621,11 @@ Public Class Options
             TxtBoxAudioServerPort.SelectAll()
         End If
     End Sub
+    Private Sub TxtBoxScrobbleLBToken_Validated(sender As Object, e As EventArgs) Handles TxtBoxScrobbleLBToken.Validated
+        If Not String.IsNullOrWhiteSpace(TxtBoxScrobbleLBToken.Text) Then
+            App.Settings.ScrobbleListenBrainzToken = TxtBoxScrobbleLBToken.Text.Trim()
+        End If
+    End Sub
     Private Sub LLblScrobbleLBGetToken_LinkClicked(sender As Object, e As LinkLabelLinkClickedEventArgs) Handles LLblScrobbleLBGetToken.LinkClicked
         Process.Start(New ProcessStartInfo("https://listenbrainz.org/settings/") With {.UseShellExecute = True})
     End Sub
@@ -647,6 +655,15 @@ Public Class Options
         App.Settings.PlayerMetersShowVertical = Not App.Settings.PlayerMetersShowVertical
         FrmPlayer.SetTimerMeter()
         FrmPlayer.ShowMedia()
+    End Sub
+    Private Sub CkBoxScrobbleEnabled_Click(sender As Object, e As EventArgs) Handles CkBoxScrobbleEnabled.Click
+        App.Settings.ScrobbleEnabled = Not App.Settings.ScrobbleEnabled
+    End Sub
+    Private Sub CkBoxScrobbleLBEnabled_Click(sender As Object, e As EventArgs) Handles CkBoxScrobbleLBEnabled.Click
+        App.Settings.ScrobbleListenBrainzEnabled = Not App.Settings.ScrobbleListenBrainzEnabled
+    End Sub
+    Private Sub CkBoxScrobbleLBNowPlaying_Click(sender As Object, e As EventArgs) Handles CkBoxScrobbleLBNowPlaying.Click
+        App.Settings.ScrobbleListenBrainzNowPlaying = Not App.Settings.ScrobbleListenBrainzNowPlaying
     End Sub
     Private Sub CkBoxPlaylistRemoveSpacesClick(sender As Object, e As EventArgs) Handles CkBoxPlaylistRemoveSpaces.Click
         App.Settings.PlaylistTitleRemoveSpaces = Not App.Settings.PlaylistTitleRemoveSpaces

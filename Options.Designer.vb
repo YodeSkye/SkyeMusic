@@ -1181,10 +1181,12 @@ Partial Class Options
         ' 
         ' TxtBoxScrobbleLBToken
         ' 
+        TxtBoxScrobbleLBToken.ContextMenuStrip = CMTxtBox
         TipError.SetImage(TxtBoxScrobbleLBToken, Nothing)
         TipOptions.SetImage(TxtBoxScrobbleLBToken, Nothing)
         TxtBoxScrobbleLBToken.Location = New Point(505, 229)
         TxtBoxScrobbleLBToken.Name = "TxtBoxScrobbleLBToken"
+        TxtBoxScrobbleLBToken.ShortcutsEnabled = False
         TxtBoxScrobbleLBToken.Size = New Size(297, 29)
         TxtBoxScrobbleLBToken.TabIndex = 228
         TipOptions.SetText(TxtBoxScrobbleLBToken, Nothing)

@@ -1452,6 +1452,10 @@ Namespace My
                     Try : Settings.NowPlayingToastLocation = CType([Enum].Parse(GetType(Skye.UI.ToastLocation), RegKey.GetValue("NowPlayingToastLocation", Skye.UI.ToastLocation.TopRight.ToString).ToString), Skye.UI.ToastLocation)
                     Catch : Settings.NowPlayingToastLocation = Skye.UI.ToastLocation.TopRight
                     End Try
+                    Settings.ScrobbleEnabled = Skye.Common.RegistryHelper.GetBool("ScrobbleEnabled", False)
+                    Settings.ScrobbleListenBrainzEnabled = Skye.Common.RegistryHelper.GetBool("ScrobbleListenBrainzEnabled", False)
+                    Settings.ScrobbleListenBrainzNowPlaying = Skye.Common.RegistryHelper.GetBool("ScrobbleListenBrainzNowPlaying", False)
+                    Settings.ScrobbleListenBrainzToken = Skye.Common.RegistryHelper.GetString("ScrobbleListenBrainzToken", String.Empty)
 
                     ' Playlist Settings
                     LoadPlaylists()
@@ -1770,6 +1774,10 @@ Namespace My
                     RegKey.SetValue("PlayMode", Settings.PlayMode.ToString, Microsoft.Win32.RegistryValueKind.String)
                     RegKey.SetValue("ShowNowPlayingToast", Settings.ShowNowPlayingToast.ToString, Microsoft.Win32.RegistryValueKind.String)
                     RegKey.SetValue("NowPlayingToastLocation", Settings.NowPlayingToastLocation.ToString, Microsoft.Win32.RegistryValueKind.String)
+                    Skye.Common.RegistryHelper.SetBool("ScrobbleEnabled", Settings.ScrobbleEnabled)
+                    Skye.Common.RegistryHelper.SetBool("ScrobbleListenBrainzEnabled", Settings.ScrobbleListenBrainzEnabled)
+                    Skye.Common.RegistryHelper.SetBool("ScrobbleListenBrainzNowPlaying", Settings.ScrobbleListenBrainzNowPlaying)
+                    Skye.Common.RegistryHelper.SetString("ScrobbleListenBrainzToken", Settings.ScrobbleListenBrainzToken)
 
                     ' Playlist Settings
                     SavePlaylists()
@@ -3403,6 +3411,9 @@ Namespace My
                 g.DrawImage(src, New Rectangle(0, 0, size, size))
             End Using
             Return bmp
+        End Function
+        Private Function CanScrobbleListenBrainz() As Boolean
+            Return Settings.ScrobbleEnabled AndAlso Settings.ScrobbleListenBrainzEnabled AndAlso Not String.IsNullOrWhiteSpace(Settings.ScrobbleListenBrainzToken)
         End Function
 
         ' Forms
@@ -5080,6 +5091,7 @@ Namespace My
             Return plays
         End Function
         Friend Sub Scrobble(play As PlayData, sourceType As MediaSourceTypes, playtimeMS As Long)
+            If Not Settings.ScrobbleEnabled Then Exit Sub
             If play Is Nothing OrElse Not play.IsValid OrElse String.IsNullOrWhiteSpace(play.Path) Then Exit Sub
             If sourceType = MediaSourceTypes.Stream Then Exit Sub
             Dim startedAtUnix As Long = New DateTimeOffset(play.StartPlayTime.ToUniversalTime()).ToUnixTimeSeconds()
@@ -5106,13 +5118,17 @@ Namespace My
                     Exit Sub
             End Select
             If String.IsNullOrWhiteSpace(artist) OrElse String.IsNullOrWhiteSpace(title) Then Exit Sub
-            Debug.Print($"Scrobbling: {artist} - {title} ({album}) at {startedAtUnix}")
 
-            Task.Run(Async Function()
-                         Await ScrobbleToListenBrainzAsync("", artist, title, album, durationMS, startedAtUnix, playtimeMS)
-                     End Function)
+            If CanScrobbleListenBrainz() Then
+                Dim token As String = Settings.ScrobbleListenBrainzToken
+                Debug.Print($"Scrobbling To ListenBrainz: {artist} - {title} ({album}) at {startedAtUnix}")
+                Task.Run(Async Function()
+                             Await ScrobbleToListenBrainzAsync(token, artist, title, album, durationMS, startedAtUnix, playtimeMS)
+                         End Function)
+            End If
         End Sub
         Friend Sub SetListenBrainzNowPlaying(path As String, sourceType As MediaSourceTypes)
+            If Not CanScrobbleListenBrainz() OrElse Not Settings.ScrobbleListenBrainzNowPlaying Then Exit Sub
             If String.IsNullOrWhiteSpace(path) Then Exit Sub
             If sourceType = MediaSourceTypes.Stream Then Exit Sub
             Dim artist As String = Nothing
@@ -5139,15 +5155,18 @@ Namespace My
             If String.IsNullOrWhiteSpace(artist) OrElse String.IsNullOrWhiteSpace(title) Then Exit Sub
             Debug.Print($"Scrobbling Now Playing: {artist} - {title} ({album})")
 
+            Dim token As String = Settings.ScrobbleListenBrainzToken
             Task.Run(Async Function()
-                         Await ScrobbleNowPlayingToListenBrainzAsync("", artist, title, album, durationMS)
+                         Await ScrobbleNowPlayingToListenBrainzAsync(token, artist, title, album, durationMS)
                      End Function)
         End Sub
         Friend Sub ClearListenBrainzNowPlaying()
+            If Not CanScrobbleListenBrainz() OrElse Not Settings.ScrobbleListenBrainzNowPlaying Then Exit Sub
             Debug.Print("Scrobbling - Clearing Now Playing on ListenBrainz")
 
+            Dim token As String = Settings.ScrobbleListenBrainzToken
             Task.Run(Async Function()
-                         Await ScrobbleClearNowPlayingOnListenBrainzAsync("")
+                         Await ScrobbleClearNowPlayingOnListenBrainzAsync(token)
                      End Function)
         End Sub
         Private Async Function ScrobbleToListenBrainzAsync(token As String, artist As String, title As String, album As String, durationMS As Long, startedAtUnix As Long, playedtimeMS As Long) As Task
@@ -5199,6 +5218,7 @@ Namespace My
         End Function
         Private Async Function ScrobbleNowPlayingToListenBrainzAsync(token As String, artist As String, title As String, album As String, durationMS As Long) As Task
             If String.IsNullOrWhiteSpace(token) Then Exit Function
+            'Debug.Print($"[LB] Token len={token.Length} val='{token}'")
             Dim trackMetadata As New Dictionary(Of String, Object) From {
                 {"artist_name", artist.Trim()},
                 {"track_name", title.Trim()}
