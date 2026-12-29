@@ -90,7 +90,6 @@ Partial Class Options
         ChkBoxEnableVoicePushToTalk = New CheckBox()
         LblAudioServerBitrate = New Skye.UI.Label()
         TPPlayer = New Syncfusion.Windows.Forms.Tools.TabPageAdv()
-        LLblScrobbleLBGetToken = New LinkLabel()
         TxtBoxScrobbleLBToken = New TextBox()
         CkBoxScrobbleLBNowPlaying = New CheckBox()
         CkBoxScrobbleLBEnabled = New CheckBox()
@@ -112,6 +111,7 @@ Partial Class Options
         LblRandomHistoryUpdateInterval1 = New Skye.UI.Label()
         LblRandomHistoryUpdateInterval2 = New Skye.UI.Label()
         LblScrobbleLBToken = New Label()
+        LLblScrobbleLBGetToken = New LinkLabel()
         TPVisualizers = New Syncfusion.Windows.Forms.Tools.TabPageAdv()
         PanelVisualizers = New Panel()
         CoBoxVisualizers = New ComboBox()
@@ -341,7 +341,7 @@ Partial Class Options
         TipError.SetImage(BtnLibrarySearchFoldersAdd, Nothing)
         BtnLibrarySearchFoldersAdd.Image = My.Resources.Resources.ImageAdd16
         TipOptions.SetImage(BtnLibrarySearchFoldersAdd, Nothing)
-        BtnLibrarySearchFoldersAdd.Location = New Point(643, 147)
+        BtnLibrarySearchFoldersAdd.Location = New Point(647, 127)
         BtnLibrarySearchFoldersAdd.Name = "BtnLibrarySearchFoldersAdd"
         BtnLibrarySearchFoldersAdd.Size = New Size(32, 31)
         BtnLibrarySearchFoldersAdd.TabIndex = 150
@@ -1130,7 +1130,6 @@ Partial Class Options
         ' TPPlayer
         ' 
         TPPlayer.BorderStyle = BorderStyle.Fixed3D
-        TPPlayer.Controls.Add(LLblScrobbleLBGetToken)
         TPPlayer.Controls.Add(TxtBoxScrobbleLBToken)
         TPPlayer.Controls.Add(CkBoxScrobbleLBNowPlaying)
         TPPlayer.Controls.Add(CkBoxScrobbleLBEnabled)
@@ -1150,6 +1149,7 @@ Partial Class Options
         TPPlayer.Controls.Add(LblRandomHistoryUpdateInterval1)
         TPPlayer.Controls.Add(LblRandomHistoryUpdateInterval2)
         TPPlayer.Controls.Add(LblScrobbleLBToken)
+        TPPlayer.Controls.Add(LLblScrobbleLBGetToken)
         TipError.SetImage(TPPlayer, Nothing)
         TipOptions.SetImage(TPPlayer, Nothing)
         TPPlayer.Image = Nothing
@@ -1164,33 +1164,19 @@ Partial Class Options
         TPPlayer.Text = " Player "
         TPPlayer.ThemesEnabled = False
         ' 
-        ' LLblScrobbleLBGetToken
-        ' 
-        LLblScrobbleLBGetToken.AutoSize = True
-        LLblScrobbleLBGetToken.Font = New Font("Segoe UI", 9.75F, FontStyle.Regular, GraphicsUnit.Point, CByte(0))
-        TipOptions.SetImage(LLblScrobbleLBGetToken, Nothing)
-        TipError.SetImage(LLblScrobbleLBGetToken, Nothing)
-        LLblScrobbleLBGetToken.Location = New Point(736, 212)
-        LLblScrobbleLBGetToken.Name = "LLblScrobbleLBGetToken"
-        LLblScrobbleLBGetToken.Size = New Size(66, 17)
-        LLblScrobbleLBGetToken.TabIndex = 226
-        LLblScrobbleLBGetToken.TabStop = True
-        TipError.SetText(LLblScrobbleLBGetToken, Nothing)
-        TipOptions.SetText(LLblScrobbleLBGetToken, Nothing)
-        LLblScrobbleLBGetToken.Text = "Get Token"
-        ' 
         ' TxtBoxScrobbleLBToken
         ' 
         TxtBoxScrobbleLBToken.ContextMenuStrip = CMTxtBox
         TipError.SetImage(TxtBoxScrobbleLBToken, Nothing)
         TipOptions.SetImage(TxtBoxScrobbleLBToken, Nothing)
-        TxtBoxScrobbleLBToken.Location = New Point(505, 229)
+        TxtBoxScrobbleLBToken.Location = New Point(493, 224)
         TxtBoxScrobbleLBToken.Name = "TxtBoxScrobbleLBToken"
         TxtBoxScrobbleLBToken.ShortcutsEnabled = False
-        TxtBoxScrobbleLBToken.Size = New Size(297, 29)
+        TxtBoxScrobbleLBToken.Size = New Size(309, 29)
         TxtBoxScrobbleLBToken.TabIndex = 228
         TipOptions.SetText(TxtBoxScrobbleLBToken, Nothing)
         TipError.SetText(TxtBoxScrobbleLBToken, Nothing)
+        TxtBoxScrobbleLBToken.TextAlign = HorizontalAlignment.Center
         ' 
         ' CkBoxScrobbleLBNowPlaying
         ' 
@@ -1198,7 +1184,7 @@ Partial Class Options
         CkBoxScrobbleLBNowPlaying.FlatStyle = FlatStyle.Flat
         TipOptions.SetImage(CkBoxScrobbleLBNowPlaying, Nothing)
         TipError.SetImage(CkBoxScrobbleLBNowPlaying, Nothing)
-        CkBoxScrobbleLBNowPlaying.Location = New Point(688, 187)
+        CkBoxScrobbleLBNowPlaying.Location = New Point(676, 182)
         CkBoxScrobbleLBNowPlaying.Name = "CkBoxScrobbleLBNowPlaying"
         CkBoxScrobbleLBNowPlaying.Size = New Size(114, 25)
         CkBoxScrobbleLBNowPlaying.TabIndex = 224
@@ -1213,7 +1199,7 @@ Partial Class Options
         CkBoxScrobbleLBEnabled.FlatStyle = FlatStyle.Flat
         TipOptions.SetImage(CkBoxScrobbleLBEnabled, Nothing)
         TipError.SetImage(CkBoxScrobbleLBEnabled, Nothing)
-        CkBoxScrobbleLBEnabled.Location = New Point(485, 187)
+        CkBoxScrobbleLBEnabled.Location = New Point(473, 182)
         CkBoxScrobbleLBEnabled.Name = "CkBoxScrobbleLBEnabled"
         CkBoxScrobbleLBEnabled.Size = New Size(194, 25)
         CkBoxScrobbleLBEnabled.TabIndex = 222
@@ -1228,7 +1214,7 @@ Partial Class Options
         CkBoxScrobbleEnabled.FlatStyle = FlatStyle.Flat
         TipOptions.SetImage(CkBoxScrobbleEnabled, Nothing)
         TipError.SetImage(CkBoxScrobbleEnabled, Nothing)
-        CkBoxScrobbleEnabled.Location = New Point(465, 163)
+        CkBoxScrobbleEnabled.Location = New Point(453, 158)
         CkBoxScrobbleEnabled.Name = "CkBoxScrobbleEnabled"
         CkBoxScrobbleEnabled.Size = New Size(151, 25)
         CkBoxScrobbleEnabled.TabIndex = 220
@@ -1483,13 +1469,28 @@ Partial Class Options
         LblScrobbleLBToken.AutoSize = True
         TipError.SetImage(LblScrobbleLBToken, Nothing)
         TipOptions.SetImage(LblScrobbleLBToken, Nothing)
-        LblScrobbleLBToken.Location = New Point(506, 209)
+        LblScrobbleLBToken.Location = New Point(494, 204)
         LblScrobbleLBToken.Name = "LblScrobbleLBToken"
         LblScrobbleLBToken.Size = New Size(50, 21)
         LblScrobbleLBToken.TabIndex = 167
         TipError.SetText(LblScrobbleLBToken, Nothing)
         LblScrobbleLBToken.Text = "Token"
         TipOptions.SetText(LblScrobbleLBToken, Nothing)
+        ' 
+        ' LLblScrobbleLBGetToken
+        ' 
+        LLblScrobbleLBGetToken.AutoSize = True
+        LLblScrobbleLBGetToken.Font = New Font("Segoe UI", 9.75F, FontStyle.Regular, GraphicsUnit.Point, CByte(0))
+        TipOptions.SetImage(LLblScrobbleLBGetToken, Nothing)
+        TipError.SetImage(LLblScrobbleLBGetToken, Nothing)
+        LLblScrobbleLBGetToken.Location = New Point(736, 207)
+        LLblScrobbleLBGetToken.Name = "LLblScrobbleLBGetToken"
+        LLblScrobbleLBGetToken.Size = New Size(66, 17)
+        LLblScrobbleLBGetToken.TabIndex = 226
+        LLblScrobbleLBGetToken.TabStop = True
+        TipError.SetText(LLblScrobbleLBGetToken, Nothing)
+        TipOptions.SetText(LLblScrobbleLBGetToken, Nothing)
+        LLblScrobbleLBGetToken.Text = "Get Token"
         ' 
         ' TPVisualizers
         ' 

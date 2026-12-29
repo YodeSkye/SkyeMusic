@@ -188,6 +188,7 @@ Public Class Options
         ChkBoxEnableVoicePushToTalk.Checked = App.Settings.VoicePushToTalk
         TxtBoxVoicePushToTalk.Text = Settings.HotKeyVoicePushToTalk.KeyText
         SetVoiceSettingsState()
+        SetScrobbleState()
         SetPrunePlaylistButtonText()
         SetPruneHistoryButtonText()
         UpdateCompanionServerTooltip()
@@ -658,12 +659,15 @@ Public Class Options
     End Sub
     Private Sub CkBoxScrobbleEnabled_Click(sender As Object, e As EventArgs) Handles CkBoxScrobbleEnabled.Click
         App.Settings.ScrobbleEnabled = Not App.Settings.ScrobbleEnabled
+        SetScrobbleState()
     End Sub
     Private Sub CkBoxScrobbleLBEnabled_Click(sender As Object, e As EventArgs) Handles CkBoxScrobbleLBEnabled.Click
         App.Settings.ScrobbleListenBrainzEnabled = Not App.Settings.ScrobbleListenBrainzEnabled
+        SetScrobbleState()
     End Sub
     Private Sub CkBoxScrobbleLBNowPlaying_Click(sender As Object, e As EventArgs) Handles CkBoxScrobbleLBNowPlaying.Click
         App.Settings.ScrobbleListenBrainzNowPlaying = Not App.Settings.ScrobbleListenBrainzNowPlaying
+        SetScrobbleState()
     End Sub
     Private Sub CkBoxPlaylistRemoveSpacesClick(sender As Object, e As EventArgs) Handles CkBoxPlaylistRemoveSpaces.Click
         App.Settings.PlaylistTitleRemoveSpaces = Not App.Settings.PlaylistTitleRemoveSpaces
@@ -1072,6 +1076,28 @@ Public Class Options
         TipOptions.SetText(CkBoxEnableCompanionServer,
             $"Enable or Disable the Companion App Server{vbCr}" &
             $"The Companion Server is currently {If(App.CompanionServerRunning, "ENABLED", "DISABLED")} on {ip}")
+    End Sub
+    Private Sub SetScrobbleState()
+        If App.Settings.ScrobbleEnabled Then
+            CkBoxScrobbleLBEnabled.Enabled = True
+            If App.Settings.ScrobbleListenBrainzEnabled Then
+                CkBoxScrobbleLBNowPlaying.Enabled = True
+                LblScrobbleLBToken.Enabled = True
+                LLblScrobbleLBGetToken.Enabled = True
+                TxtBoxScrobbleLBToken.Enabled = True
+            Else
+                CkBoxScrobbleLBNowPlaying.Enabled = False
+                LblScrobbleLBToken.Enabled = False
+                LLblScrobbleLBGetToken.Enabled = False
+                TxtBoxScrobbleLBToken.Enabled = False
+            End If
+        Else
+            CkBoxScrobbleLBEnabled.Enabled = False
+            CkBoxScrobbleLBNowPlaying.Enabled = False
+            LblScrobbleLBToken.Enabled = False
+            LLblScrobbleLBGetToken.Enabled = False
+            TxtBoxScrobbleLBToken.Enabled = False
+        End If
     End Sub
     Private Sub CheckMove(ByRef location As Point)
         If location.X + Me.Width > My.Computer.Screen.WorkingArea.Right Then location.X = My.Computer.Screen.WorkingArea.Right - Me.Width + App.AdjustScreenBoundsDialogWindow
