@@ -797,6 +797,9 @@ Namespace My
             Public Property PlayTrigger As String
         End Class
         Private ReadOnly ScrobbleHttpClient As New HttpClient() With {.Timeout = TimeSpan.FromSeconds(10)}
+        Private _lbNowPlayingCts As Threading.CancellationTokenSource
+        Private ReadOnly _lbNowPlayingLock As New Object()
+        Private _lbNowPlayingActive As Boolean = False
 
         ' XML Saved History
         Friend History As New Collections.Generic.List(Of Song) 'History is a list that stores the history of songs and streams in the Library and Playlist.
@@ -5131,10 +5134,12 @@ Namespace My
             If Not CanScrobbleListenBrainz() OrElse Not Settings.ScrobbleListenBrainzNowPlaying Then Exit Sub
             If String.IsNullOrWhiteSpace(path) Then Exit Sub
             If sourceType = MediaSourceTypes.Stream Then Exit Sub
+
             Dim artist As String = Nothing
             Dim title As String = Nothing
             Dim album As String = Nothing
             Dim durationMS As Long = 0
+
             Select Case sourceType
                 Case MediaSourceTypes.File
                     If Not IO.File.Exists(path) Then Exit Sub
@@ -5152,22 +5157,67 @@ Namespace My
                 Case MediaSourceTypes.AudioCD
                     Exit Sub
             End Select
+
             If String.IsNullOrWhiteSpace(artist) OrElse String.IsNullOrWhiteSpace(title) Then Exit Sub
-            Debug.Print($"Scrobbling Now Playing: {artist} - {title} ({album})")
 
             Dim token As String = Settings.ScrobbleListenBrainzToken
+            Dim myCts As Threading.CancellationTokenSource
+
+            SyncLock _lbNowPlayingLock
+                CancelPendingLBNowPlayingLocked()
+                _lbNowPlayingCts = New Threading.CancellationTokenSource()
+                myCts = _lbNowPlayingCts
+            End SyncLock
+
+            Dim ct As Threading.CancellationToken = myCts.Token
+
             Task.Run(Async Function()
+                         Try
+                             Await Task.Delay(TimeSpan.FromSeconds(4), ct)
+                         Catch ex As OperationCanceledException
+                             Exit Function
+                         End Try
+
+                         If ct.IsCancellationRequested Then Exit Function
+
+                         Debug.Print($"Scrobbling Now Playing: {artist} - {title} ({album})")
                          Await ScrobbleNowPlayingToListenBrainzAsync(token, artist, title, album, durationMS)
-                     End Function)
+
+                         SyncLock _lbNowPlayingLock
+                             If _lbNowPlayingCts Is myCts Then
+                                 _lbNowPlayingActive = True
+                             End If
+                         End SyncLock
+                     End Function, ct)
         End Sub
         Friend Sub ClearListenBrainzNowPlaying()
             If Not CanScrobbleListenBrainz() OrElse Not Settings.ScrobbleListenBrainzNowPlaying Then Exit Sub
-            Debug.Print("Scrobbling - Clearing Now Playing on ListenBrainz")
 
+            Dim shouldClear As Boolean = False
             Dim token As String = Settings.ScrobbleListenBrainzToken
+
+            SyncLock _lbNowPlayingLock
+                CancelPendingLBNowPlayingLocked()
+                shouldClear = _lbNowPlayingActive
+                _lbNowPlayingActive = False
+            End SyncLock
+
+            If Not shouldClear Then Exit Sub
+
+            Debug.Print("Scrobbling - Clearing Now Playing on ListenBrainz")
             Task.Run(Async Function()
                          Await ScrobbleClearNowPlayingOnListenBrainzAsync(token)
                      End Function)
+        End Sub
+        Private Sub CancelPendingLBNowPlayingLocked()
+            If _lbNowPlayingCts IsNot Nothing Then
+                Try
+                    _lbNowPlayingCts.Cancel()
+                Catch ex As ObjectDisposedException
+                End Try
+                _lbNowPlayingCts.Dispose()
+                _lbNowPlayingCts = Nothing
+            End If
         End Sub
         Private Async Function ScrobbleToListenBrainzAsync(token As String, artist As String, title As String, album As String, durationMS As Long, startedAtUnix As Long, playedtimeMS As Long) As Task
             If String.IsNullOrWhiteSpace(token) Then Exit Function
